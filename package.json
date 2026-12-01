@@ -14,7 +14,9 @@
     "overrides": {
       "fast-uri": "3.1.9",
       "@prisma/config>deepmerge-ts": "8.0.2",
-      "prisma>mysql2": "3.24.6"
+      "prisma>mysql2": "3.24.6",
+      "effect": "3.22.5",
+      "cross-spawn": "7.1.2"
     }
   },
   "scripts": {
@@ -37,6 +39,7 @@
     "test:live-photo": "node scripts/check-live-photo.mjs",
     "test:admin-workspace": "node scripts/check-admin-workspace.mjs",
     "test:postgres": "node scripts/check-postgres-regressions.mjs",
+    "pretest:integration": "pnpm build",
     "test:integration": "node scripts/check-server-proxy.mjs && node scripts/check-mobile-ux.mjs && node packages/content/src/check.mjs && node scripts/check-static-assets.mjs && node scripts/check-public-runtime.mjs && node scripts/check-memory-map.mjs && node scripts/check-touch-selection.mjs && node scripts/check-vite-proxy.mjs && node scripts/check-seo.mjs && node scripts/check-video-uploads.mjs",
     "test:media-library": "node scripts/check-media-library.mjs",
     "test:database": "node scripts/check-database.mjs"
