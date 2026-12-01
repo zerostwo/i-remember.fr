@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Resume an unfinished public submission in the same browser, including its
+  writing, consent choice, uploaded attachments and crop positions.
+
 ### Fixed
 
 - Preserve newer Page edits across concurrent sessions and keep managed footer

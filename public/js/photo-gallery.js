@@ -3,6 +3,7 @@
   var MAX_UPLOAD_PHOTOS = 6;
   var MAX_VIEW_PHOTOS = 10;
   var state = { steps: null, input: null, photos: [], selected: 0, busy: false, images: new Map(), editor: null, ring: null };
+  var draft;
   var currentMemory = [];
   var memoryIndex = 0;
   var viewer;
@@ -42,6 +43,7 @@
   function sync() {
     state.steps.data.photos = state.photos.map(function (photo) { return { fileId: photo.fileId, crop: Object.assign({}, photo.crop) }; });
     state.steps.data.fileId = state.photos[0] && state.photos[0].fileId;
+    draft.save({ photos: state.photos, selected: state.selected });
   }
   async function uploadFiles(files, append) {
     var list;
@@ -113,6 +115,7 @@
           });
         }
         state.photos.push({ fileId: payload.data.fileId, type: payload.data.type || "image/jpeg", crop: { x: 0.5, y: 0.5, zoom: 1 } });
+        sync();
       }
     } catch (err) { failure = err.message; }
     finally {
@@ -224,7 +227,7 @@
       strip.replaceChildren();
       state.photos.forEach(function (entry, index) {
         var item = document.createElement("div"); item.className = "photo-thumb";
-        var thumb = button("", label("Edit cover", "Modifier la couverture", "编辑封面") + " " + (index + 1), function () { if (Date.now() < suppressThumbClickUntil || state.busy) return; state.selected = index; refresh(); });
+        var thumb = button("", label("Edit cover", "Modifier la couverture", "编辑封面") + " " + (index + 1), function () { if (Date.now() < suppressThumbClickUntil || state.busy) return; state.selected = index; sync(); refresh(); });
         thumb.className = "photo-thumb-select";
         thumb.dataset.index = index;
         thumb.title = label("Drag to reorder · Alt + arrow keys", "Glisser pour réordonner · Alt + flèches", "拖拽排序 · Alt + 方向键");
@@ -387,18 +390,38 @@
       }
       bindStepAction(".add-steps-validate-btn", confirm);
       bindStepAction(".add-steps-back-btn", function () { steps.goToStep("upload-methods"); });
-      var cancel = button("×", label("Cancel memory", "Annuler le souvenir", "取消添加回忆"), function () { if (!state.busy && !confirming) steps.hide(); });
+      draft = window.createSubmissionDraft(function () { return window.localStorage; }, function (reason) {
+        error(reason === "changed"
+          ? label("This draft changed in another tab. Reopen it to use the saved version.", "Ce brouillon a changé dans un autre onglet. Rouvrez-le pour reprendre la version enregistrée.", "草稿已在其他标签页更改。请重新打开以使用已保存的版本。")
+          : label("Your browser could not save the draft on this device. Keep this page open to finish.", "Le navigateur ne peut pas enregistrer le brouillon sur cet appareil. Gardez cette page ouverte.", "浏览器无法在此设备保存草稿，请保持页面打开直至完成。"));
+      });
+      steps.data.draft = draft;
+      document.querySelector(".add-steps-message").addEventListener("input", function (event) {
+        draft.captureField(event.target);
+      });
+      var cancel = button("×", label("Cancel memory", "Annuler le souvenir", "取消添加回忆"), function () {
+        if (state.busy || confirming) return;
+        if (draft.hasContent() && !window.confirm(label("Discard this draft and its saved changes?", "Abandonner ce brouillon et ses modifications enregistrées ?", "放弃这份草稿并清除已保存的内容？"))) return;
+        if (draft.clear()) steps.hide();
+      });
       cancel.className = "photo-draft-cancel";
       document.querySelector(".add-steps").appendChild(cancel);
       var originalShow = steps.show;
-      steps.show = function () {
-        state.photos = [];
-        state.selected = 0;
+      steps.show = function (step) {
+        var saved = draft.open();
+        state.photos = Array.isArray(saved.photos) ? saved.photos.filter(function (photo) {
+          return photo && /^revival-[a-z0-9-]+$/i.test(photo.fileId) && photo.crop &&
+            [photo.crop.x, photo.crop.y, photo.crop.zoom].every(Number.isFinite) && photo.crop.zoom >= 1;
+        }).slice(0, MAX_UPLOAD_PHOTOS) : [];
+        state.selected = clamp(Number.isInteger(saved.selected) ? saved.selected : 0, 0, Math.max(0, state.photos.length - 1));
         steps.data.photos = [];
         steps.data.fileId = null;
         steps.data.writingStarted = false;
         state.images.clear();
-        return originalShow.apply(this, arguments);
+        if (!draft.hasContent() || !window.SONGQI_SITE_SETTINGS?.anonymousSubmissions) return originalShow.call(this, step);
+        var resumeWriting = saved.step === "message" && state.photos.length > 0;
+        originalShow.call(this, state.photos.length ? "adjustment" : "upload-methods");
+        if (resumeWriting) void confirm();
       };
       state.editor = { refresh: refresh, setBusy: setBusy };
       initialized = true;

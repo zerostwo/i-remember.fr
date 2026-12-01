@@ -578,7 +578,7 @@
       lastTouch = Date.now();
       if (event.type === "touchstart" && !pinching) {
         // The archive close button still dispatches through the legacy tap controller.
-        nativeTouch = !!event.target.closest("button,a,input,select,textarea,label,[contenteditable='true'],[data-menu-id],.search-btn,.photo-editor,.post-2d,.revival-photo-viewer,.revival-menu-memory") && !event.target.closest(".post-2d-close-btn");
+        nativeTouch = !!event.target.closest("button,a,input,select,textarea,label,[contenteditable]:not([contenteditable='false']),[data-menu-id],.search-btn,.photo-editor,.post-2d,.revival-photo-viewer,.revival-menu-memory") && !event.target.closest(".post-2d-close-btn");
       }
       if (nativeTouch) return;
       if (event.type === "touchstart" && event.touches.length === 1 && !pinching) {
@@ -712,13 +712,18 @@
     // Keep the live editable fields when navigating within one submission. The
     // step controller starts a fresh draft only when it opens a new submission.
     patched = patched.replace('w.css({textIndent:b.width()+5}),G()',
-      'w.css({textIndent:b.width()+5});if(r.data.writingStarted){if($())r.enableValidateBtn()}else{G();r.data.writingStarted=true}');
+      'w.css({textIndent:b.width()+5});if(r.data.writingStarted){if($())r.enableValidateBtn()}else{G();var field=r.data.draft.restoreFields(v[0],g[0],w[0],T[0]);if(field){R(field,0);z();W();X();if($())r.enableValidateBtn()}r.data.writingStarted=true}r.data.draft.save({step:"message"})');
+    patched = patched.replace('function V(){r.goToStep("adjustment")}', 'function V(){r.data.draft.save({step:"adjustment"});r.goToStep("adjustment")}')
+      .replace('e.success?(s.parseSubmittedPost(e.data)', 'e.success?(r.data.draft.clear(),s.parseSubmittedPost(e.data)');
+    // Preserve paragraph breaks in the saved text and in the published memory.
+    patched = patched.replace('function F(){var e=n(this).html(),t=n(this).text();', 'function F(){if(this===w[0]){C.onResize();return}var e=n(this).html(),t=n(this).text();')
+      .replace('e.append("message",w.text().replace', 'e.append("message",w[0].innerText.replace');
     // Validation on blur must not erase a partially entered name or address.
     patched = patched.replace('t||v.html(v[0].__defaultHTML)', 'e||v.html(v[0].__defaultHTML)')
       .replace('t||g.html(g[0].__defaultHTML)', 'e||g.html(g[0].__defaultHTML)')
       .replace('z()||(v.text(M),q(v[0]))', 'v.html()!==k||(v.text(M),q(v[0]))');
     patched = patched.replace('T.toggleClass("selected"),$()?',
-      'T.toggleClass("selected").attr("aria-checked",$()?"true":"false"),$()?')
+      'T.toggleClass("selected").attr("aria-checked",$()?"true":"false"),r.data.draft.save({accepted:$()}),$()?')
       .replace('T.removeClass("selected"),R("name",0)', 'T.removeClass("selected").attr("aria-checked","false"),R("name",0)');
     var adjustmentStart = patched.indexOf('define("steps/adjustmentStep",');
     var adjustmentEnd = patched.indexOf('define("mout/string/interpolate",', adjustmentStart);
@@ -1520,7 +1525,7 @@
 
   function installImeCompositionSupport() {
     Array.prototype.forEach.call(
-      document.querySelectorAll("[contenteditable='true']"),
+      document.querySelectorAll("[contenteditable]:not([contenteditable='false'])"),
       function (element) {
         var composing = false;
         var pendingCommit = false;
@@ -1703,7 +1708,7 @@
       "html.revival-modal-open,html.revival-modal-open body{overflow:hidden!important}",
       "body{min-width:320px;min-height:100svh}",
       ".app{top:var(--revival-visual-viewport-offset,0);height:var(--revival-visual-viewport-height,100dvh)!important;min-height:var(--revival-visual-viewport-height,100svh)!important}",
-      "input,textarea,select,[contenteditable='true']{font-size:max(16px,1em)}",
+      "input,textarea,select,[contenteditable]:not([contenteditable='false']){font-size:max(16px,1em)}",
       "button,a,[role='button'],label[for]{touch-action:manipulation}",
       "[role='button']:focus-visible,a:focus-visible,button:focus-visible{outline:3px solid rgba(255,255,255,.92)!important;outline-offset:4px!important}",
       ".revival-menu-memory{top:var(--revival-visual-viewport-offset,0);height:var(--revival-visual-viewport-height,100dvh);padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));box-sizing:border-box}",
@@ -2369,7 +2374,7 @@
       if (event.key === "Tab" && modal) {
         focusable = Array.prototype.filter.call(
           modal.querySelectorAll(
-            "a[href],button,input,textarea,select,[contenteditable='true'],[tabindex]:not([tabindex='-1'])"
+            "a[href],button,input,textarea,select,[contenteditable]:not([contenteditable='false']),[tabindex]:not([tabindex='-1'])"
           ),
           elementIsVisible
         );

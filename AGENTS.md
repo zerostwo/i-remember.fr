@@ -418,3 +418,7 @@ Current backend/product decisions:
 - On 2026-12-01 the owner requested consistent Back and Confirm positions
   across mobile submission steps, a compact, touch-friendly consent row, and
   preservation of the writing draft when going back to adjust media.
+
+- On 2026-12-01 the owner requested that unfinished public submissions survive
+  refreshing or closing the browser. Clear the saved draft after confirmed
+  publication or explicit abandonment.

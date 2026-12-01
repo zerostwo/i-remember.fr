@@ -4,6 +4,11 @@ A self-hosted personal archive for stories, photos, Live Photos, video and audio
 
 ![The memory galaxy with search and submission controls](docs/images/galaxy.webp)
 
+Unfinished public submissions resume in the same browser after a refresh or a
+return visit. The browser saves the text, contact fields, consent choice and
+composition of completed uploads. Publishing successfully or confirming
+that you want to discard it clears the draft.
+
 ## Publish a page
 
 Use **Pages → New page** to write in Markdown. Choose **Published**, select **Show in footer navigation**, then **Save page**. Visitors can open the full page from the footer or its direct link. Use **Navigation** for custom labels, ordering and groups. Archiving a page withdraws it from public view.

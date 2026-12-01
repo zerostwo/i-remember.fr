@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { runInNewContext } from "node:vm";
+import { createSubmissionDraft } from "../src/public-submission-draft.js";
 
 const source = await readFile(new URL("../public/js/revival-runtime.js", import.meta.url), "utf8");
 const englishShell = await readFile(new URL("../index.html", import.meta.url), "utf8");
@@ -256,13 +257,46 @@ runInNewContext(`(${closeDraft})`, {
 assert.deepEqual(removedDraftClass.split(" ").sort(), ["has-step-actions", "photo-drafting"],
   "Cancel must restore the header and dismiss the step actions");
 
+// A late input or success callback in another tab must not undo a discard
+// or remove the newer saved copy. An unsuccessful write keeps the last copy.
+{
+  let value = null, full = false;
+  const storage = {
+    getItem: () => value,
+    setItem(key, next) {
+      if (full) throw new Error("quota");
+      value = next;
+    },
+    removeItem() { value = null; },
+  };
+  const warnings = [];
+  const openTab = () => createSubmissionDraft(() => storage, reason => warnings.push(reason));
+  const first = openTab(), second = openTab();
+  first.open();
+  first.save({ message: "Line one\n\nLine two", accepted: false });
+  assert.equal(second.open().message, "Line one\n\nLine two");
+  second.save({ email: "partial@" });
+  assert.equal(first.clear(), false);
+  assert.equal(JSON.parse(value).email, "partial@");
+  full = true;
+  second.save({ message: "new text" });
+  assert.equal(JSON.parse(value).message, "Line one\n\nLine two");
+  full = false;
+  second.save({ accepted: true });
+  assert.equal(JSON.parse(value).message, "new text");
+  assert.equal(second.clear(), true);
+  first.save({ name: "stale input" });
+  assert.equal(value, null);
+  assert.deepEqual(warnings, ["changed", "storage"]);
+}
+
 const writingStep = patchedMain.split('define("steps/messageStep",')[1];
 const showWriting = writingStep.match(/function U\(\)\{[\s\S]*?(?=function z\(\))/)[0];
 let resets = 0, consent = false, canSubmit = false;
 const showForm = runInNewContext(`(${showWriting})`, {
-  r: { data: {}, enableBackBtn() {}, disableValidateBtn() { canSubmit = false; },
+  r: { data: { draft: { restoreFields() {}, save() {} } }, enableBackBtn() {}, disableValidateBtn() { canSubmit = false; },
     enableValidateBtn() { canSubmit = true; }, showBackBtn() {}, showValidateBtn() {} },
-  V() {}, J() {}, h: { show() {} }, w: { css() {} }, b: { width: () => 0 },
+  V() {}, J() {}, v: {}, g: {}, T: {}, h: { show() {} }, w: { css() {} }, b: { width: () => 0 },
   G() { resets++; }, $: () => consent,
 });
 showForm();

@@ -1,3 +1,5 @@
+.add-steps-message-message .add-steps-message-input { white-space: pre-wrap; }
+
 /* Desktop inherits the original artwork, typography, geometry and animation. */
 html body .footer .footer-content > .footer-link-lang {
   display: none !important;
