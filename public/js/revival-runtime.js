@@ -39,7 +39,7 @@
       searchNotFound: 'No memory match your search &lt;&lt;<span class="font-bold-italic">{{interpolation}}</span>&gt;&gt;.<br/>Please make an other search.',
       shareMemory: 'Tell a<br/><span class="font-light-italic">memory</span>',
       lookMemory: 'See all <span class="font-italic">memories</span>',
-      acceptTerms: "I have read and agree with the",
+      acceptTerms: "I agree to the",
       termsLink: "Terms of Service",
       tutorialMoveMouse: '<span class="font-italic">Use your mouse</span><br/><span>to move</span>',
       tutorialMoveTouch: '<span class="font-italic">Touch and drag</span><br/><span>to move</span>',
@@ -59,7 +59,7 @@
       searchNotFound: 'Aucun souvenir ne correspond a &lt;&lt;<span class="font-bold-italic">{{interpolation}}</span>&gt;&gt;.<br/>Veuillez essayer une autre recherche.',
       shareMemory: 'raconter un<br/><span class="font-light-italic">souvenir</span>',
       lookMemory: 'voir tous les <span class="font-italic">souvenirs</span>',
-      acceptTerms: "J'ai lu et j'accepte les",
+      acceptTerms: "J’accepte les",
       termsLink: "conditions d'utilisation",
       tutorialMoveMouse: '<span class="font-italic">Utilisez votre souris</span><br/>pour vous <span class="font-italic">deplacer</span>',
       tutorialMoveTouch: '<span class="font-italic">Touchez et glissez</span><br/>pour vous <span class="font-italic">deplacer</span>',
@@ -701,14 +701,25 @@
       'function _(e){if(document.documentElement.classList.contains("revival-search-open")){window.__REVIVAL_EXIT_SEARCH__();return}if(r.hasControl){var t=p.offset()');
     // The server validates decoded pixels; camera photos are not limited to 5000px.
     patched = patched.replace(/function tt\(\)\{var e=this\.files\[0\],t=e\.size;[\s\S]*?(?=function nt\(e\))/,
-      'function tt(){window.SongqiPhotos.uploadFiles(this.files,false)}');
+      'function tt(){window.SongqiPhotos.uploadFiles(this.files,false);this.value=""}');
     // An incidental background click must never discard an in-progress draft.
     patched = patched.replace('function _(e){e.target===this&&w&&(w.onBGClick?w.onBGClick():j())}',
       'function _(e){e.target===this&&w&&(w.id==="add-options"||w.id==="congrats")&&(w.onBGClick?w.onBGClick():j())}');
     patched = patched.replace('t.show(),w=t)}function B(e)',
-      'y.toggleClass("photo-drafting",t.id==="upload-methods"||t.id==="adjustment"||t.id==="message"),t.show(),w=t)}function B(e)');
+      'y.toggleClass("photo-drafting",t.id==="upload-methods"||t.id==="adjustment"||t.id==="message").toggleClass("has-step-actions",t.id==="adjustment"||t.id==="message"),t.show(),w=t)}function B(e)');
     patched = patched.replace('function j(){l.resetCamera({lockControl:!0,hasControl:!0,duration:2}),I(),z(),w&&w.hide()',
-      'function j(){y.removeClass("photo-drafting"),l.resetCamera({lockControl:!0,hasControl:!0,duration:2}),I(),z(),w&&w.hide()');
+      'function j(){y.removeClass("photo-drafting has-step-actions"),l.resetCamera({lockControl:!0,hasControl:!0,duration:2}),I(),z(),w&&w.hide()');
+    // Keep the live editable fields when navigating within one submission. The
+    // step controller starts a fresh draft only when it opens a new submission.
+    patched = patched.replace('w.css({textIndent:b.width()+5}),G()',
+      'w.css({textIndent:b.width()+5});if(r.data.writingStarted){if($())r.enableValidateBtn()}else{G();r.data.writingStarted=true}');
+    // Validation on blur must not erase a partially entered name or address.
+    patched = patched.replace('t||v.html(v[0].__defaultHTML)', 'e||v.html(v[0].__defaultHTML)')
+      .replace('t||g.html(g[0].__defaultHTML)', 'e||g.html(g[0].__defaultHTML)')
+      .replace('z()||(v.text(M),q(v[0]))', 'v.html()!==k||(v.text(M),q(v[0]))');
+    patched = patched.replace('T.toggleClass("selected"),$()?',
+      'T.toggleClass("selected").attr("aria-checked",$()?"true":"false"),$()?')
+      .replace('T.removeClass("selected"),R("name",0)', 'T.removeClass("selected").attr("aria-checked","false"),R("name",0)');
     var adjustmentStart = patched.indexOf('define("steps/adjustmentStep",');
     var adjustmentEnd = patched.indexOf('define("mout/string/interpolate",', adjustmentStart);
     if (adjustmentStart >= 0 && adjustmentEnd > adjustmentStart) {
@@ -2284,7 +2295,7 @@
       [".add-steps-validate-btn", "Continue"],
       [".circle-btn-symbol-facebook", "Choose a photo from Facebook"],
       [".circle-btn-symbol-instagram", "Choose a photo from Instagram"],
-      [".add-steps-message-terms-i-accept", "Accept the terms of service"],
+      [".add-steps-message-terms-i-accept", "Accept the terms of service", "checkbox"],
       [".add-steps-message-terms-link", "Open the terms of service"],
       [".terms-close-btn", "Close terms"],
       [".credit-close-btn", "Close credits"],
@@ -2301,7 +2312,8 @@
     buttons.forEach(function (entry) {
       Array.prototype.forEach.call(document.querySelectorAll(entry[0]), function (element) {
         if (!/^(A|BUTTON|INPUT|SELECT|TEXTAREA)$/.test(element.tagName)) {
-          element.setAttribute("role", "button");
+          element.setAttribute("role", entry[2] || "button");
+          if (entry[2] === "checkbox") element.setAttribute("aria-checked", String(element.classList.contains("selected")));
           if (!element.hasAttribute("tabindex")) element.tabIndex = 0;
         }
         element.setAttribute("aria-label", label(entry[1]));
@@ -2374,7 +2386,7 @@
         }
       }
 
-      var target = closest(event.target, '[role="button"]');
+      var target = closest(event.target, '[role="button"],[role="checkbox"]');
       if (!target || /^(A|BUTTON|INPUT)$/.test(target.tagName)) return;
       if (event.key !== "Enter" && event.key !== " ") return;
       event.preventDefault();

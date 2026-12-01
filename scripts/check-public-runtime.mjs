@@ -244,7 +244,7 @@ for (const id of ["upload-methods", "adjustment", "message"]) {
   assert.equal(exits, 0, `${id} must retain the draft on an outside click`);
 }
 new Function(patchedMain);
-const closeDraft = patchedMain.match(/function j\(\)\{y.removeClass\("photo-drafting"\)[\s\S]*?(?=function F\(e\))/)[0];
+const closeDraft = patchedMain.match(/function j\(\)\{y.removeClass\("photo-drafting[^"]*"\)[\s\S]*?(?=function F\(e\))/)[0];
 let removedDraftClass = "";
 runInNewContext(`(${closeDraft})`, {
   y: { removeClass: value => { removedDraftClass = value; } },
@@ -253,7 +253,25 @@ runInNewContext(`(${closeDraft})`, {
   a: { uniforms: { opacity: {} } }, f: { uniforms: { fade: {} } },
   o: { show() {} }, i: { showNav() {} },
 })();
-assert.equal(removedDraftClass, "photo-drafting", "Cancel must restore the normal header");
+assert.deepEqual(removedDraftClass.split(" ").sort(), ["has-step-actions", "photo-drafting"],
+  "Cancel must restore the header and dismiss the step actions");
+
+const writingStep = patchedMain.split('define("steps/messageStep",')[1];
+const showWriting = writingStep.match(/function U\(\)\{[\s\S]*?(?=function z\(\))/)[0];
+let resets = 0, consent = false, canSubmit = false;
+const showForm = runInNewContext(`(${showWriting})`, {
+  r: { data: {}, enableBackBtn() {}, disableValidateBtn() { canSubmit = false; },
+    enableValidateBtn() { canSubmit = true; }, showBackBtn() {}, showValidateBtn() {} },
+  V() {}, J() {}, h: { show() {} }, w: { css() {} }, b: { width: () => 0 },
+  G() { resets++; }, $: () => consent,
+});
+showForm();
+showForm();
+assert.equal(canSubmit, false);
+consent = true;
+showForm();
+assert.equal(resets, 1, "Returning from composition must not reset the writing draft");
+assert.equal(canSubmit, true, "A returning draft retains its explicit consent");
 assert.ok(patchedMain.includes('window.SongqiMemoryNavigation.opened(e)'));
 assert.ok(patchedMain.includes('window.SongqiMemoryNavigation.closed()'));
 assert.ok(patchedMain.includes('e.replace=function(t){U(t);O=t;'));

@@ -391,7 +391,15 @@
       cancel.className = "photo-draft-cancel";
       document.querySelector(".add-steps").appendChild(cancel);
       var originalShow = steps.show;
-      steps.show = function () { state.photos = []; state.selected = 0; state.steps.data.photos = []; state.steps.data.fileId = null; state.images.clear(); return originalShow.apply(this, arguments); };
+      steps.show = function () {
+        state.photos = [];
+        state.selected = 0;
+        steps.data.photos = [];
+        steps.data.fileId = null;
+        steps.data.writingStarted = false;
+        state.images.clear();
+        return originalShow.apply(this, arguments);
+      };
       state.editor = { refresh: refresh, setBusy: setBusy };
       initialized = true;
     }

@@ -205,7 +205,7 @@ html body .add-steps-message-input:focus {
     margin-top: 18px !important;
   }
   .add-steps {
-    --step-actions-bottom: calc(clamp(12px, 50% - 265px, 145px) + env(safe-area-inset-bottom));
+    --step-actions-bottom: calc(clamp(12px, 50% - 265px, 64px) + env(safe-area-inset-bottom));
   }
   .add-steps-add-options-look {
     margin-top: clamp(12px, 50dvh - 245px, 160px);
@@ -226,9 +226,26 @@ html body .add-steps-message-input:focus {
   .add-steps-message-input {
     overflow-wrap: anywhere;
   }
-  .add-steps-message-terms {
+  html body .add-steps-message-terms {
     max-width: 100%;
-    box-sizing: border-box;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    column-gap: .28em;
+    font-size: 15px !important;
+    line-height: 1.35;
+  }
+  .add-steps-message-terms :is(.add-steps-message-terms-i-accept, .add-steps-message-terms-link) {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+  .add-steps-message-terms-i-accept {
+    gap: 8px;
+  }
+  .add-steps-message-terms-icon {
+    flex: none;
   }
   html body .add-steps-back-btn {
     left: 20px !important;
@@ -289,13 +306,21 @@ html body .add-steps-message-input:focus {
     transform: none !important;
     z-index: 35;
   }
-  /* Fit the floating icon and label on one line, including on 320px screens. */
-  .add-steps-back-btn > *, .add-steps-validate-btn > * {
-    margin-inline: 0;
-  }
-  .add-steps .add-steps-btn-text {
-    margin-inline: 8px;
+  /* Both steps reuse the same controls. Keep icons, labels and touch targets together. */
+  .has-step-actions :is(.add-steps-back-btn, .add-steps-validate-btn) {
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    height: 44px;
+    gap: 8px;
     white-space: nowrap;
+  }
+  .has-step-actions .add-steps-back-btn {
+    flex-direction: row-reverse;
+  }
+  .has-step-actions :is(.add-steps-back-btn, .add-steps-validate-btn) > * {
+    float: none;
+    margin: 0;
   }
   html body .add-steps-back-btn {
     right: auto !important;
@@ -460,6 +485,7 @@ html body .post-2d-img:focus-visible { outline: none !important; box-shadow: ins
 
 /* Photo composition and multi-photo memories retain the quiet archive controls. */
 .add-steps.photo-drafting { z-index: 6; }
+.add-steps.photo-drafting ~ .terms { z-index: 7; }
 .photo-editor { --photo-editor-size: min(290px, 36dvh); width: var(--photo-editor-size) !important; height: var(--photo-editor-size) !important; top: calc(50% - 31px); margin: 0 !important; transform: translate(-50%, -50%) !important; z-index: 5; }
 .photo-editor .photo-crop-viewport { display: block; width: 100%; aspect-ratio: 1; border: 1px solid #ffffff33; border-radius: 50%; overflow: hidden; position: relative; box-sizing: border-box; cursor: grab; touch-action: none; }
 .photo-editor .photo-crop-viewport:active { cursor: grabbing; }
@@ -527,9 +553,6 @@ body:not([data-memory-sharing="true"]) .add-steps-congrats-shares-container { di
   .photo-gallery-controls > button, .photo-gallery-dot::after { transition: none; }
 }
 @media (max-width: 760px), (max-width: 1024px) and (max-height: 500px) {
-  .photo-adjusting .add-steps-back-btn, .photo-adjusting .add-steps-validate-btn { top: auto !important; bottom: calc(64px + env(safe-area-inset-bottom)) !important; margin: 0 !important; width: 120px !important; }
-  .photo-adjusting .add-steps-back-btn { left: 12px !important; right: auto !important; }
-  .photo-adjusting .add-steps-validate-btn { right: 12px !important; left: auto !important; }
   .photo-gallery-controls { width: 100%; height: auto; aspect-ratio: 1; }
 }
 @media (max-width: 1024px) and (max-height: 500px) {
@@ -537,11 +560,6 @@ body:not([data-memory-sharing="true"]) .add-steps-congrats-shares-container { di
   .photo-gallery-controls { width: 35%; }
 }
 
-@media (max-width: 760px), (max-width: 1024px) and (max-height: 500px) {
-  .photo-adjusting .add-steps-back-btn, .photo-adjusting .add-steps-validate-btn { display: flex !important; align-items: center; justify-content: center; gap: 8px; height: 44px; white-space: nowrap; }
-  .photo-adjusting .add-steps-back-btn { flex-direction: row-reverse; }
-  .photo-adjusting .add-steps-back-btn > *, .photo-adjusting .add-steps-validate-btn > * { float: none !important; margin: 0 !important; }
-}
 .photo-editor input:focus-visible { outline: 1px solid #aaa !important; outline-offset: 0 !important; }
 
 .post-2d-img { touch-action: pinch-zoom; }

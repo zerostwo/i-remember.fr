@@ -414,3 +414,7 @@ Current backend/product decisions:
   the Memory editor and Attachments. Use the same distinction between
   saving a private draft, publishing it, and saving changes to a published
   memory. Make upload, preview and reuse accessible on desktop and touch.
+
+- On 2026-12-01 the owner requested consistent Back and Confirm positions
+  across mobile submission steps, a compact, touch-friendly consent row, and
+  preservation of the writing draft when going back to adjust media.
