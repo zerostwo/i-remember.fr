@@ -404,6 +404,10 @@ Current backend/product decisions:
   contact for submission corrections and removals on `songqi.org`. Keep it
   editable in Settings → Site.
 
+- On 2026-11-19, the owner selected the supplied gold-and-white eyes on a black
+  background as the site favicon for browser tabs and search results. Use the
+  artwork with the lower-right watermark removed.
+
 - On 2026-11-19 the owner approved the November admin design study for the
   Page editor, Navigation and Settings. Use its shared toolbar, quiet grouped
   controls and writing surface. Autosave private drafts, publish explicitly,
@@ -422,3 +426,6 @@ Current backend/product decisions:
 - On 2026-12-01 the owner requested that unfinished public submissions survive
   refreshing or closing the browser. Clear the saved draft after confirmed
   publication or explicit abandonment.
+
+- Owner feedback on 2026-12-01: keep the gold-and-white eyes recognizable in
+  browser tabs, with smooth curves and a dark tile with transparent rounded corners.
