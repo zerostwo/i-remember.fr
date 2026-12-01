@@ -204,6 +204,16 @@ html body .add-steps-message-input:focus {
   .post-2d-share-container {
     margin-top: 18px !important;
   }
+  .add-steps {
+    --step-actions-bottom: calc(clamp(12px, 50% - 265px, 145px) + env(safe-area-inset-bottom));
+  }
+  .add-steps-add-options-look {
+    margin-top: clamp(12px, 50dvh - 245px, 160px);
+  }
+  .add-steps-indicators {
+    top: max(calc(var(--photo-close-center-y) + 30px), 50% - 300px);
+    margin-top: 0;
+  }
   html body .add-steps-message {
     width: min(290px, calc(100vw - 48px)) !important;
     left: 50% !important;
@@ -222,14 +232,12 @@ html body .add-steps-message-input:focus {
   }
   html body .add-steps-back-btn {
     left: 20px !important;
-    bottom: calc(75px + env(safe-area-inset-bottom)) !important;
     top: auto !important;
     margin: 0 !important;
   }
   html body .add-steps-validate-btn {
     right: 20px !important;
     left: auto !important;
-    bottom: calc(75px + env(safe-area-inset-bottom)) !important;
     top: auto !important;
     margin: 0 !important;
   }
@@ -277,9 +285,17 @@ html body .add-steps-message-input:focus {
   html body .add-steps-validate-btn {
     width: 140px !important;
     max-width: calc(50vw - 28px) !important;
-    bottom: calc(145px + env(safe-area-inset-bottom)) !important;
+    bottom: var(--step-actions-bottom) !important;
     transform: none !important;
     z-index: 35;
+  }
+  /* Fit the floating icon and label on one line, including on 320px screens. */
+  .add-steps-back-btn > *, .add-steps-validate-btn > * {
+    margin-inline: 0;
+  }
+  .add-steps .add-steps-btn-text {
+    margin-inline: 8px;
+    white-space: nowrap;
   }
   html body .add-steps-back-btn {
     right: auto !important;
@@ -604,7 +620,23 @@ body:has(.add-steps.photo-drafting) .header-description { visibility: hidden !im
   .photo-adjusting .add-steps-back-btn { flex-direction: row-reverse; }
   .photo-adjusting .add-steps-back-btn > *, .photo-adjusting .add-steps-validate-btn > * { float: none !important; margin: 0 !important; }
 }
-@media (max-width: 760px) and (max-height: 740px) {
+@media (max-width: 760px) and (min-height: 501px) and (max-height: 740px) {
+  /* The animated fields can extend below the original 290px writing circle. */
+  html body .add-steps-message {
+    bottom: calc(var(--step-actions-bottom) + 56px);
+    height: auto;
+    box-sizing: content-box;
+    padding-inline: 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y pinch-zoom;
+  }
+  .add-steps-message-pen {
+    left: 14px;
+  }
+  html.revival-keyboard-open body .add-steps-message {
+    bottom: 64px;
+  }
   /* Leave room for a second thumbnail row above the fixed step actions. */
   .photo-editor { --photo-editor-size: min(220px, 30dvh); top: calc(50% - 120px) !important; }
   .photo-adjusting .add-steps-indicators { visibility: hidden; }
