@@ -31,6 +31,7 @@ export function v1MemoryPayload(memory = {}, defaultLanguage = memory.defaultLan
     content,
     authorName: String(memory.author ?? memory.authorName ?? "Songqi"),
     status: v1Status(memory.status || memory.dbStatus),
+    ...(memory.memoryDate !== undefined ? { memoryDate: memory.memoryDate || null } : {}),
     ...(!publicId || memory.visibility ? { visibility: memory.visibility || "PUBLIC" } : {}),
     metadata: {
       ...metadata,

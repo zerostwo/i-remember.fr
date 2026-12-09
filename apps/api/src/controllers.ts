@@ -91,6 +91,7 @@ function memoryDto(memory: MemoryRecord, includePrivate = false, summary = false
     aiSummary: memory.aiSummary || null,
     knowledgeGraph: memory.knowledgeGraph || null,
     viewCount: memory.viewCount,
+    memoryDate: memory.memoryDate ?? null,
   };
 }
 
@@ -222,7 +223,7 @@ export class MemoryController {
       input.aiSummary !== undefined ||
       input.knowledgeGraph !== undefined;
     const includePrivate = principal.role === "ADMIN";
-    if (input.draftKey) requireRole(principal, ["ADMIN"]);
+    if (input.draftKey || input.memoryDate !== undefined) requireRole(principal, ["ADMIN"]);
     if (input.authorId || input.publicId !== undefined || hasAiFields) {
       if (input.publicId !== undefined) {
         requireRole(principal, ["ADMIN"]);

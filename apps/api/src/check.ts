@@ -507,6 +507,25 @@ for (const invalidId of ["12345", "abc", "a".repeat(33), "bad/id", "with space",
   assert.equal(invalidLink.response.status, 400);
   assert.equal(invalidLink.body.error.code, "invalid_public_id");
 }
+const originalMemory = (await json("/api/v1/memories/pub_1", { headers: adminHeaders })).body.data;
+for (const invalidDate of ["2019-02-29", "2020-02-30", "0000-01-01", "2020-2-01", 20200101]) {
+  const invalid = await json("/api/v1/memories/pub_1", {
+    method: "PATCH", headers: adminHeaders, body: JSON.stringify({ memoryDate: invalidDate }),
+  });
+  assert.equal(invalid.response.status, 400);
+  assert.equal(invalid.body.error.code, "invalid_memory_date");
+}
+const dated = await json("/api/v1/memories/pub_1", {
+  method: "PATCH", headers: adminHeaders, body: JSON.stringify({ memoryDate: "2020-02-29" }),
+});
+assert.equal(dated.body.data.memoryDate, "2020-02-29");
+assert.equal(dated.body.data.createdAt, originalMemory.createdAt);
+assert.equal((await json("/api/v1/memories/pub_1")).body.data.memoryDate, undefined);
+const clearedDate = await json("/api/v1/memories/pub_1", {
+  method: "PATCH", headers: adminHeaders, body: JSON.stringify({ memoryDate: null }),
+});
+assert.equal(clearedDate.body.data.memoryDate, null);
+
 const anonymousRename = await json("/api/v1/memories/pub_1", { method: "PATCH", body: JSON.stringify({ publicId: "first-snow" }) });
 assert.equal(anonymousRename.response.status, 401);
 const generatedPublicIds = new Set(Array.from({ length: 32 }, createPublicMemoryId));

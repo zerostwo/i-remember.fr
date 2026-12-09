@@ -26,6 +26,7 @@ export type MemoryRecord = {
   id: string;
   publicId: string;
   mapId?: string;
+  memoryDate?: string | null;
   title: string;
   content: string;
   excerpt?: string | null;
@@ -56,6 +57,7 @@ export type AttachmentInput = {
 
 export type MemoryInput = {
   draftKey?: string;
+  memoryDate?: string | null;
   title: string;
   content: string;
   publicId?: string;

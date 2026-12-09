@@ -278,6 +278,7 @@ function v1MemoryAdmin(memory = {}) {
     publicUrl: `/memory/${memory.id}`,
     viewCount: Number(memory.viewCount || 0),
     locationName: String(metadata.locationName || ""),
+    memoryDate: memory.memoryDate || "",
     createdAt: memory.createdAt || "",
     updatedAt: memory.updatedAt || "",
   };
@@ -2379,6 +2380,7 @@ function MemoryListItem({ memory, compact = false }) {
         <p className="truncate text-sm font-medium">{memory.title || memory.excerpt}</p>
         <p className="truncate text-xs text-muted-foreground">
           {memory.language?.toUpperCase()} · {memory.source || "archive"}
+          {memory.memoryDate && <> · <time dateTime={memory.memoryDate}>{memory.memoryDate}</time></>}
         </p>
       </div>
       {!compact ? <StatusBadge value={memory.status} /> : null}

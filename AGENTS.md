@@ -429,3 +429,9 @@ Current backend/product decisions:
 
 - Owner feedback on 2026-12-01: keep the gold-and-white eyes recognizable in
   browser tabs, with smooth curves and a dark tile with transparent rounded corners.
+
+
+- On 2026-12-08 the owner requested an editable original memory date. Use the
+  old blog’s calendar date when importing or matching a log entry. Keep it
+  separate from system timestamps, leave unknown dates blank, and show it in
+  the admin. Imported logs must start as unpublished drafts.

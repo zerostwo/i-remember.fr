@@ -48,6 +48,7 @@ export function MemoryEditor({
     bodyMarkdown: memory?.bodyMarkdown || "",
     author: memory?.author ?? (siteSettings.ownerName || "Songqi Duan"),
     locationName: memory?.locationName || "",
+    memoryDate: memory?.memoryDate || "",
     visibility: memory?.visibility || "PUBLIC",
     attachments: memory?.attachments || (initialAttachment ? [initialAttachment] : []),
   }));
@@ -297,6 +298,16 @@ export function MemoryEditor({
                   ? visibilityDescriptions[draft.visibility]
                   : "Hidden from visitors."}
           </p>
+          <label className="admin-workspace-field">
+            Memory date
+            <Input
+              type="date"
+              min="0001-01-01"
+              max="9999-12-31"
+              value={draft.memoryDate}
+              onChange={(event) => update({ memoryDate: event.target.value })}
+            />
+          </label>
           <details className="editorial-advanced">
             <summary>Advanced</summary>
             <label className="admin-workspace-field">

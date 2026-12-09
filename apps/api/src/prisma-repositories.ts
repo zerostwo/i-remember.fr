@@ -117,6 +117,13 @@ function attachmentChanges(existing: MemoryRecord, attachments: AttachmentInput[
   };
 }
 
+function memoryMetadata(content: string, metadata: MemoryInput["metadata"], memoryDate?: string | null) {
+  const next = { ...metadata, isLongForm: content.length > 220 } as Record<string, unknown>;
+  delete next.memoryDate;
+  if (memoryDate) next.memoryDate = memoryDate;
+  return next as any;
+}
+
 function memory(row: any): MemoryRecord {
   return {
     id: row.id,
@@ -125,6 +132,7 @@ function memory(row: any): MemoryRecord {
     mapId: String(Number.parseInt(/^m[a-f0-9]{20}$/.test(row.mapKey)
       ? row.mapKey.slice(1, 14)
       : createHash("sha256").update(row.mapKey || row.publicId).digest("hex").slice(0, 13), 16)),
+    memoryDate: typeof row.metadata?.memoryDate === "string" ? row.metadata.memoryDate : null,
     title: row.title,
     content: row.content,
     excerpt: row.excerpt,
@@ -358,7 +366,7 @@ export class PrismaMemoryRepository implements MemoryRepository {
               latitude: input.latitude,
               longitude: input.longitude,
               emotion: input.emotion,
-              metadata: { ...input.metadata, isLongForm: input.content.length > 220 } as any,
+              metadata: memoryMetadata(input.content, input.metadata, input.memoryDate),
               embedding: input.embedding as any,
               aiSummary: input.aiSummary,
               knowledgeGraph: input.knowledgeGraph as any,
@@ -439,7 +447,11 @@ export class PrismaMemoryRepository implements MemoryRepository {
           longitude: input.longitude,
           emotion: input.emotion,
           status: input.status,
-          metadata: { ...(input.metadata || existing.metadata), isLongForm: (input.content ?? existing.content).length > 220 } as any,
+          metadata: memoryMetadata(
+            content,
+            input.metadata ?? existing.metadata ?? undefined,
+            input.memoryDate === undefined ? existing.memoryDate : input.memoryDate,
+          ),
           embedding: input.embedding as any,
           aiSummary: input.aiSummary,
           knowledgeGraph: input.knowledgeGraph as any,

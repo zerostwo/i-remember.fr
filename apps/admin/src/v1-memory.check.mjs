@@ -22,6 +22,9 @@ assert.deepEqual(
   attachments.map((a) => ({ ...a, metadata: a.metadata })),
 );
 assert.equal(v1MemoryPayload({ publicId: id }).visibility, undefined);
+assert.equal(v1MemoryPayload({ publicId: id }).memoryDate, undefined);
+assert.equal(v1MemoryPayload({ publicId: id, memoryDate: "2019-06-15" }).memoryDate, "2019-06-15");
+assert.equal(v1MemoryPayload({ publicId: id, memoryDate: "" }).memoryDate, null);
 assert.equal(v1MemoryPayload({}).visibility, "PUBLIC");
 assert.equal(v1MemoryPayload({ bodyMarkdown: "", content: "stale" }).content, "");
 assert.equal(v1MemoryPayload({ author: "Edited", authorName: "Stale" }).authorName, "Edited");

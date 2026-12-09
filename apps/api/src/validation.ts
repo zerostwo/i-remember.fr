@@ -99,6 +99,15 @@ function publicMemoryId(value: unknown) {
   return next;
 }
 
+function memoryDateInput(value: unknown) {
+  if (value === null) return null;
+  if (typeof value === "string" && /^(?!0000)\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const date = new Date(value + "T00:00:00.000Z");
+    if (Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value) return value;
+  }
+  throw new ApiError(400, "Enter a valid memory date (YYYY-MM-DD).", "invalid_memory_date");
+}
+
 function metadata(value: unknown) {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -221,6 +230,7 @@ export function memoryInput(value: Record<string, unknown>): MemoryInput {
 
   return {
     draftKey,
+    memoryDate: has(value, "memoryDate") ? memoryDateInput(value.memoryDate) : undefined,
     title,
     content,
     publicId: publicMemoryId(value.publicId ?? value.public_id),
@@ -281,6 +291,7 @@ export function memoryPatchInput(value: Record<string, unknown>): MemoryUpdateIn
   const input: MemoryUpdateInput = {};
 
   if (has(value, "expectedUpdatedAt")) input.expectedUpdatedAt = String(value.expectedUpdatedAt);
+  if (has(value, "memoryDate")) input.memoryDate = memoryDateInput(value.memoryDate);
   if (has(value, "title")) {
     input.title = text(value.title, "", 180);
   }
