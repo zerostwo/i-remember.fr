@@ -277,7 +277,8 @@ export function memoryListQuery(searchParams: URLSearchParams): MemoryListQuery 
   return {
     cursor: cursorParam(searchParams),
     offset: Math.min(1000000, Math.max(0, Number.parseInt(searchParams.get("offset") || "0", 10) || 0)),
-    sort: ["views_asc", "views_desc"].includes(searchParams.get("sort") || "") ? searchParams.get("sort") as "views_asc" | "views_desc" : undefined,
+    sort: ["views_asc", "views_desc", "updated_desc"].includes(searchParams.get("sort") || "") ? searchParams.get("sort") as "views_asc" | "views_desc" | "updated_desc" : undefined,
+    submissions: searchParams.get("submissions") === "true",
     longForm: searchParams.get("longForm") === "true",
     summary: searchParams.get("summary") === "true",
     q: searchParams.get("q") || searchParams.get("tag") || undefined,

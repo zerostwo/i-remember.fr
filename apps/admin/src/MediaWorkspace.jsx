@@ -61,7 +61,7 @@ function durationLabel(seconds) {
     ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`
     : "";
 }
-function MediaThumbnail({ asset }) {
+export function MediaThumbnail({ asset }) {
   const kind = mediaKind(asset),
     Icon = kindIcons[kind];
   const src = kind === "image" || kind === "live" ? mediaUrl(asset) : asset.metadata?.posterUrl;
@@ -161,7 +161,7 @@ function MediaPlayer({ asset }) {
     </div>
   );
 }
-function useMediaPage(queryMedia, query, kind, revision) {
+function useMediaPage(queryMedia, query, kind, unused, revision) {
   const [result, setResult] = useState({
     assets: [],
     total: 0,
@@ -180,7 +180,7 @@ function useMediaPage(queryMedia, query, kind, revision) {
       const payload = await queryMedia(
         {
           q: query.trim(),
-          ...(kind === "unused" ? { unused: "true" } : { kind }),
+          kind, unused: String(unused),
           ...(cursor ? { cursor } : {}),
         },
         controller.signal,
@@ -207,7 +207,7 @@ function useMediaPage(queryMedia, query, kind, revision) {
       request.current?.abort();
       generation.current++;
     };
-  }, [queryMedia, query, kind, revision]);
+  }, [queryMedia, query, kind, unused, revision]);
   return {
     ...result,
     more: () => load(result.cursor, generation.current),
@@ -512,8 +512,9 @@ function MediaDialog({
 function LibraryBrowser({ assets, queryMedia, onSelect, attached = [] }) {
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("all");
-  const library = useMediaPage(queryMedia, query, kind, assets);
-  const hasFilters = Boolean(query || kind !== "all");
+  const [unused, setUnused] = useState(false);
+  const library = useMediaPage(queryMedia, query, kind, unused, assets);
+  const hasFilters = Boolean(query || kind !== "all" || unused);
   const attachedIds = new Set(attached.map(v1AssetIdentity));
   return (
     <>
@@ -539,8 +540,8 @@ function LibraryBrowser({ assets, queryMedia, onSelect, attached = [] }) {
           <option value="audio">Audio</option>
           <option value="live">Live Photos</option>
           <option value="file">Files</option>
-          <option value="unused">Unused</option>
         </select>
+        <label className="unused-filter"><input type="checkbox" checked={unused} onChange={e=>setUnused(e.target.checked)} />Unused</label>
         {!library.loading && !library.error && (
           <span className="admin-workspace-count">
             {library.total} {library.total === 1 ? "file" : "files"}
@@ -590,6 +591,7 @@ function LibraryBrowser({ assets, queryMedia, onSelect, attached = [] }) {
               onClick={() => {
                 setQuery("");
                 setKind("all");
+                setUnused(false);
               }}
             >
               Clear filters

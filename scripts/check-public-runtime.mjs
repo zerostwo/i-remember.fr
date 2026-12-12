@@ -245,6 +245,24 @@ for (const id of ["upload-methods", "adjustment", "message"]) {
   assert.equal(exits, 0, `${id} must retain the draft on an outside click`);
 }
 new Function(patchedMain);
+// The thumbnail gates galaxy startup, even when a different memory is opened.
+for (const [method, field, url] of [
+  ["Thumb", "thumb_url", "/uploads/admin/cover.webp"],
+  ["Large", "image_url", "/uploads/admin/cover.JPEG?v=2"],
+]) {
+  const start = patchedMain.indexOf("t&&this.on" + method + "Preloaded.add(t)");
+  assert.ok(start > 0);
+  const preload = patchedMain.slice(start, patchedMain.indexOf("}function", start));
+  const requests = [];
+  const load = runInNewContext("(function(t){" + preload + "})", {
+    n: { loadSingle: (path, callback, type) => requests.push([path, type]) },
+    i: fn => fn, f() {}, l() {},
+  });
+  const item = { [field]: url };
+  load.call(item);
+  load.call(item);
+  assert.deepEqual(requests, [[url, "image"]]);
+}
 const closeDraft = patchedMain.match(/function j\(\)\{y.removeClass\("photo-drafting[^"]*"\)[\s\S]*?(?=function F\(e\))/)[0];
 let removedDraftClass = "";
 runInNewContext(`(${closeDraft})`, {
@@ -704,6 +722,26 @@ submittedText = "leave-search"; submitSearch();
 submissionContext.searchFeedbackSequence += 1;
 await finishSubmitted(5, [{ id: "cancelled-memory" }], 1);
 assert.deepEqual(submittedResults, ["real-memory", "latest-memory"], "Leaving search suppresses its late response");
+
+// A native click after Add is not guaranteed on touch. Resume the same page
+// only when a cancellation is still part of the original search.
+const resumed = [];
+const suspended = {
+  currentSearch: { query: "night", payload: { posts: [{ id: "night-sky" }] }, paging: { page: 2 } },
+  menuNavigationSequence: 0, searchFeedbackSequence: 1,
+  showSearchFeedback: (query, data, failed, paging) => resumed.push([query, paging?.page]),
+  setSearchFallbackNav: query => resumed.push(query),
+  showLegacySearchResults: ({ data }) => resumed.push(data.posts[0].id),
+};
+const pauseForDraft = runtimeFunction("pauseSearchForDraft", suspended);
+const resume = pauseForDraft();
+assert.deepEqual(resumed, [["", undefined]]);
+resume();
+assert.deepEqual(resumed.slice(1), ["night", ["night", 2], "night-sky"]);
+const superseded = pauseForDraft();
+suspended.menuNavigationSequence++;
+superseded();
+assert.equal(resumed.length, 5);
 
 // Use the bundled Post constructor, including its real preload callback.
 const bundle = await readFile(new URL("../public/js/main.js", import.meta.url), "utf8");

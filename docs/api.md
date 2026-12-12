@@ -24,6 +24,7 @@ New HTTP clients should use the TypeScript API app in `apps/api`.
 - `DELETE /api/v1/pages/:slug`
 - `GET /api/v1/menu-items`
 - `POST /api/v1/menu-items`
+- `POST /api/v1/menu-items/reorder`
 - `PATCH /api/v1/menu-items/:id`
 - `DELETE /api/v1/menu-items/:id`
 - `GET /api/v1/public/menu`
@@ -135,6 +136,15 @@ Aliases obey the same visibility/status checks as current IDs. Map identity,
 attachments, views and the database identity do not change when a URL changes.
 Existing long IDs remain usable; the schema migration reserves them before any
 renames. Admin editors expose this through the Public ID field.
+
+Admins can filter memories to visitor submissions with `submissions=true`
+and sort by last edit with `sort=updated_desc`. Both work with pagination.
+
+To move footer links, send `POST /api/v1/menu-items/reorder?language=en`
+with `previous` and `next` arrays of all menu item IDs for the language,
+including hidden links. The arrays must contain the same unique IDs. The
+server checks the previous order before updating positions in a transaction.
+A stale order returns HTTP 409. Reload the list before retrying.
 
 `GET /api/v1/dashboard` is admin-only and returns total memories, moderation
 counts, total users, and recent memory activity.

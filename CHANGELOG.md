@@ -9,11 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Resume drafts, review visitor submissions and open frequently viewed memories
+  from the dashboard. Keep filters and position when returning to the list.
+- Check desktop and phone cards, read the full text and confirm visibility
+  before publishing. Only offer share links for accessible memories.
+- Reorder footer links by dragging or using buttons, inspect page links,
+  filter files by use and type together, and preview the homepage search title.
 - Resume an unfinished public submission in the same browser, including its
   writing, consent choice, uploaded attachments and crop positions.
 
 ### Fixed
 
+- Keep the galaxy and direct memory links usable with WebP covers and missing
+  images. Hide previous search feedback during submission and clarify upload
+  limits without changing the submission steps.
 - Preserve newer Page edits across concurrent sessions and keep managed footer
   links tappable beside the globe on portrait phones.
 - Keep private location labels and coordinates out of public responses and embedded

@@ -27,7 +27,8 @@ export type MemoryListQuery = {
   status?: "all" | MemoryRecord["status"];
   visibility?: "all" | MemoryRecord["visibility"];
   offset?: number;
-  sort?: "views_asc" | "views_desc";
+  sort?: "views_asc" | "views_desc" | "updated_desc";
+  submissions?: boolean;
   longForm?: boolean;
   summary?: boolean;
 };
@@ -70,6 +71,7 @@ export interface PageRepository {
 
 export interface MenuItemRepository {
   list(language?: string): Promise<MenuItemRecord[]>;
+  reorder(language: string, previous: string[], next: string[]): Promise<void>;
   create(input: MenuItemInput): Promise<MenuItemRecord>;
   update(id: string, input: MenuItemUpdateInput): Promise<MenuItemRecord>;
   delete(id: string): Promise<void>;

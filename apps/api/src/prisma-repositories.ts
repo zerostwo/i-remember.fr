@@ -247,6 +247,7 @@ function memoryWhere(query: MemoryListQuery) {
   return {
     ...(query.status === "all" ? {} : { status: query.status || "NORMAL" }),
     ...(query.visibility === "all" ? {} : { visibility: query.visibility || "PUBLIC" }),
+    ...(query.submissions ? { AND: [{ metadata: { path: ["source"], equals: "public-submission" } }] } : {}),
     ...(query.longForm ? { metadata: { path: ["isLongForm"], equals: true } } : {}),
     ...(q
       ? {
@@ -310,7 +311,7 @@ export class PrismaMemoryRepository implements MemoryRepository {
     const rows = await this.db.memory.findMany({
       where: memoryWhere(query) as any,
       include: memoryInclude, omit: { searchText: true },
-      orderBy: [...(query.sort ? [{ viewCount: query.sort === "views_asc" ? "asc" as const : "desc" as const }] : []), { createdAt: "desc" }, { publicId: "desc" }],
+      orderBy: [...(query.sort === "updated_desc" ? [{ updatedAt: "desc" as const }] : query.sort ? [{ viewCount: query.sort === "views_asc" ? "asc" as const : "desc" as const }] : []), { createdAt: "desc" }, { publicId: "desc" }],
       ...(query.cursor ? { cursor: { publicId: query.cursor }, skip: 1 } : { skip: query.offset || 0 }),
       take: Math.min(query.limit || 100, 201),
     });
@@ -752,9 +753,26 @@ export class PrismaMenuItemRepository implements MenuItemRepository {
   async list(language = "en") {
     const rows = await this.db.menuItem.findMany({
       where: { language },
-      orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+      orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }],
     });
     return rows.map(menuItem);
+  }
+
+  async reorder(language: string, previous: string[], next: string[]) {
+    await this.db.$transaction(async (tx) => {
+      const rows = await tx.menuItem.findMany({
+        where: { language }, select: { id: true, position: true },
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }],
+      });
+      if (rows.length !== previous.length || rows.some((row, i) => row.id !== previous[i])) {
+        throw new ApiError(409, "Navigation changed. Refresh before moving links.", "menu_changed");
+      }
+      const positions = new Map(rows.map(row => [row.id, row.position]));
+      for (const [i, id] of next.entries()) {
+        const position = (i + 1) * 10;
+        if (positions.get(id) !== position) await tx.menuItem.update({ where: { id }, data: { position } });
+      }
+    }, { isolationLevel: "Serializable" });
   }
 
   async create(input: MenuItemInput) {

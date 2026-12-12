@@ -4,9 +4,9 @@ import { ExternalLink } from "lucide-react";
 import { Button, Input } from "@i-remember/ui";
 import { MemoryCard } from "../../../packages/content/src/MemoryCard.jsx";
 import { EditorialLayout } from "./EditorialLayout.jsx";
-import { EditorAttachments } from "./MediaWorkspace.jsx";
+import { EditorAttachments, MediaThumbnail } from "./MediaWorkspace.jsx";
 import { Modal } from "./WorkspaceDialog.jsx";
-import { WritingField } from "./workspace.jsx";
+import { DocumentTitle, WritingField } from "./workspace.jsx";
 import "./memory-editor.css";
 
 const statuses = {
@@ -57,7 +57,7 @@ export function MemoryEditor({
   const [validationMessage, setValidationMessage] = useState("");
   const [intent, setIntent] = useState(null);
   const [uploading, setUploading] = useState(false);
-  const [cardOpen, setCardOpen] = useState(false);
+  const [publishAudience, setPublishAudience] = useState("PUBLIC");
   const [savedMessage, setSavedMessage] = useState("");
   const editing = useRef(draft);
   const inFlight = useRef(false);
@@ -71,7 +71,7 @@ export function MemoryEditor({
   useEffect(() => {
     if (startedWithAttachment.current) reportDirty(true);
     if (new URLSearchParams(window.location.search).get("section") === "settings") {
-      document.getElementById("memory-publishing")?.scrollIntoView({ block: "start" });
+      document.querySelector(".memory-audience")?.scrollIntoView({ block: "start" });
     }
     return () => onUploadingChange(false);
   }, [reportDirty, onUploadingChange]);
@@ -173,7 +173,10 @@ export function MemoryEditor({
   ]);
 
   function requestTransition(nextStatus) {
-    if (!inFlight.current && !uploading && validate(nextStatus)) setIntent(nextStatus);
+    if (!inFlight.current && !uploading && validate(nextStatus)) {
+      setPublishAudience(draft.visibility);
+      setIntent(nextStatus);
+    }
   }
   const busy = uploading || savingMemory;
   const publish = status === "pending";
@@ -197,7 +200,7 @@ export function MemoryEditor({
       detail={draft.title.trim() || "New memory"}
       onBack={() => navigate("memory")}
       title={record ? "Edit memory" : "New memory"}
-      description="Write a memory and choose who can read it."
+      description="The title is searchable. Your story appears on the card."
       status={statusText}
       action={
         <Button type="submit" form="memory-editor-form" disabled={busy || (!publish && !dirty)}>
@@ -238,11 +241,13 @@ export function MemoryEditor({
         <section className="editorial-document">
           <WritingField
             label="Memory content"
+            initialPreview={new URLSearchParams(location.search).get("section")==="preview"}
+            card={<MemoryCard memory={{ ...record, ...draft }} settings={siteSettings} />}
             value={draft.bodyMarkdown}
             previewTitle={draft.title}
             onChange={(bodyMarkdown) => update({ bodyMarkdown })}
             titleField={
-              <input
+              <DocumentTitle
                 className="editorial-title"
                 aria-label="Title"
                 placeholder="Memory title"
@@ -264,21 +269,14 @@ export function MemoryEditor({
               onUploadingChange(value);
             }}
           />
-          <details
-            className="editorial-advanced memory-card-preview"
-            onToggle={(event) => setCardOpen(event.currentTarget.open)}
-          >
-            <summary>Card preview</summary>
-            {cardOpen && <MemoryCard memory={{ ...record, ...draft }} settings={siteSettings} />}
-          </details>
         </section>
         <aside className="editorial-inspector" id="memory-publishing">
           <h2>Publishing</h2>
           <div className="inspector-row">
             Status <span>{statuses[status]}</span>
           </div>
-          <label className="inspector-row">
-            Visibility
+          <label className="inspector-row memory-audience">
+            {publish ? "Visibility after publishing" : "Visibility"}
             <select
               aria-label="Visibility"
               value={draft.visibility}
@@ -389,12 +387,23 @@ export function MemoryEditor({
         title={transitions[intent] || ""}
         description={
           intent === "published"
-            ? visibilityDescriptions[draft.visibility]
+            ? visibilityDescriptions[publishAudience]
             : intent === "archived"
               ? "Save your changes and archive this memory. You can restore it from the editor."
               : "Save your changes as a private draft."
         }
       >
+        {intent==="published" && <div className="publish-review">
+          {draft.attachments[0] && <MediaThumbnail asset={draft.attachments[0]}/>}
+          <strong>{draft.title}</strong>
+          <label>Visibility
+            <select value={publishAudience} onChange={event=>setPublishAudience(event.target.value)}>
+              <option value="PUBLIC">Public</option>
+              <option value="UNLISTED">Unlisted</option>
+              <option value="PRIVATE">Private</option>
+            </select>
+          </label>
+        </div>}
         <div className="editorial-confirm">
           <Button type="button" variant="outline" onClick={() => setIntent(null)}>
             Cancel
@@ -403,6 +412,7 @@ export function MemoryEditor({
             type="button"
             onClick={() => {
               const next = intent;
+              if (next === "published" && publishAudience !== draft.visibility) update({visibility:publishAudience});
               setIntent(null);
               void persist(next);
             }}

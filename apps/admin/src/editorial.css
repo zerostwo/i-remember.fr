@@ -1,4 +1,4 @@
-/* The November editing workspace. These tokens apply only on the approved admin routes. */
+/* Shared workspace for lists, editing and site settings. */
 .i-remember-admin.admin-editorial {
   --background: #1b1c1e;
   --card: #222325;
@@ -410,7 +410,7 @@
   grid-column: 1;
   grid-row: 2;
 }
-.editorial-rows :is(input, [data-slot="select-trigger"], [data-slot="switch"]) {
+.editorial-rows :is(input, textarea, [data-slot="select-trigger"], [data-slot="switch"]) {
   grid-column: 2;
   grid-row: 1 / span 2;
 }

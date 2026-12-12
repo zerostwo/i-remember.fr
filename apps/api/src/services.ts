@@ -209,6 +209,7 @@ export class MemoryService {
 
   async list(principal: Principal, query: MemoryListQuery) {
     if (
+      query.submissions || query.sort === "updated_desc" ||
       (query.status && query.status !== "NORMAL") ||
       (query.visibility && query.visibility !== "PUBLIC")
     ) {
@@ -220,6 +221,7 @@ export class MemoryService {
 
   async page(principal: Principal, query: MemoryListQuery) {
     if (
+      query.submissions || query.sort === "updated_desc" ||
       (query.status && query.status !== "NORMAL") ||
       (query.visibility && query.visibility !== "PUBLIC")
     ) {
@@ -261,6 +263,7 @@ export class MemoryService {
         ...input,
         publicId: undefined,
         authorId: undefined,
+        metadata: { ...input.metadata, source: "public-submission" },
         visibility: "PUBLIC",
         status: "NORMAL",
         embedding: undefined,
@@ -490,6 +493,19 @@ export class MenuItemService {
   list(principal: Principal, language?: string) {
     requireRole(principal, ["ADMIN"]);
     return this.menuItems.list(language);
+  }
+
+  async reorder(principal: Principal, language: string, previous: unknown, next: unknown) {
+    requireRole(principal, ["ADMIN"]);
+    const valid = (ids: unknown): ids is string[] =>
+      Array.isArray(ids) && ids.length > 0 && ids.every(id => typeof id === "string" && id.length > 0) &&
+      new Set(ids).size === ids.length;
+    const expected = new Set(Array.isArray(previous) ? previous : []);
+    if (!valid(previous) || !valid(next) || previous.length !== next.length ||
+        next.some(id => !expected.has(id))) {
+      throw new ApiError(400, "Invalid navigation order", "invalid_menu_order");
+    }
+    await this.menuItems.reorder(language, previous, next);
   }
 
   create(principal: Principal, input: MenuItemInput) {

@@ -1449,7 +1449,12 @@ async function renderAppHtml(
   html = html.replace(/(?:photos &amp; videos|photos et vidéos)<\/span>/, (normalized === "fr" ? 'photos, vidéos &amp; audio' : normalized === "zh" ? '照片、视频和音频' : 'photos, videos &amp; audio') + '</span>');
   if (normalized === "zh") html = html.replace('upload<br/><span class="font-light-italic">', '上传<br/><span class="font-light-italic">');
   const uploadHint = normalized === "fr" ? `6 fichiers · Photos ${Math.round(maxUploadBodyBytes / 1048576)} Mo · Vidéos ${videoLimits.maxVideoBytes / 1048576} Mo / ${videoLimits.maxVideoSeconds / 60} min · Audio 100 Mo / 10 min` : normalized === "zh" ? `最多 6 项 · 照片 ${Math.round(maxUploadBodyBytes / 1048576)} MB · 视频 ${videoLimits.maxVideoBytes / 1048576} MB / ${videoLimits.maxVideoSeconds / 60} 分钟 · 音频 100 MB / 10 分钟` : `Up to 6 · Photos ${Math.round(maxUploadBodyBytes / 1048576)} MB · Videos ${videoLimits.maxVideoBytes / 1048576} MB / ${videoLimits.maxVideoSeconds / 60} min · Audio 100 MB / 10 min`;
-  html = html.replace(/(class="add-steps-upload-methods-text-size">)[^<]*/g, `$1(${uploadHint})`);
+  const limitsLabel = normalized === "fr" ? "6 fichiers · Limites" : normalized === "zh" ? "最多 6 项 · 查看限制" : "Up to 6 files · Limits";
+  const fadeHelp = normalized === "fr" ? "Plus les souvenirs publiés ces 30 derniers jours sont nombreux et récents, plus ce pourcentage diminue." : normalized === "zh" ? "近 30 天发布的回忆越多、越新，淡忘百分比越低。" : "The more often and more recently memories are published over the last 30 days, the lower this fade percentage.";
+  html = html.replace(/(class="add-steps-upload-methods-text-size">)[^<]*/g,
+    `$1<button type="button" class="archive-hint" popovertarget="upload-limits">${limitsLabel}</button>`)
+    .replace('<div class="header-fade-container">', `<div class="header-fade-container"><button type="button" class="archive-hint fade-help" aria-label="${fadeHelp}" popovertarget="fade-help"></button>`)
+    .replace("</body>", `<div class="archive-hint-text" popover id="upload-limits">${uploadHint}</div><div class="archive-hint-text" popover id="fade-help">${fadeHelp}</div></body>`);
   if (!siteSettings.anonymousSubmissions) {
     html = html.replace('class="add-steps-add-options-share ', 'hidden inert class="add-steps-add-options-share ')
       .replace('class="nav-add-wrapper ', 'hidden inert class="nav-add-wrapper ');

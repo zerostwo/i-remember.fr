@@ -15,14 +15,35 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { Button, Input } from "@i-remember/ui";
-import { markdownToHtml } from "../../../packages/content/src/markdown.js";
+import { markdownToHtml, memoryBody, memoryReaderTitle } from "../../../packages/content/src/markdown.js";
 import { EditorialLayout } from "./EditorialLayout.jsx";
 import { assetName, mediaKind, MediaPicker } from "./MediaWorkspace.jsx";
 import { v1AssetPreviewUrls } from "./v1-assets.js";
 import { Modal } from "./WorkspaceDialog.jsx";
 export { MediaLibrary, EditorAttachments, assetName, mediaKind } from "./MediaWorkspace.jsx";
 
+export function DocumentTitle({onChange, ...props}) {
+  const field = useRef(null);
+  useEffect(() => {
+    const input = field.current;
+    if (CSS.supports("field-sizing", "content")) return;
+    const resize = () => {
+      input.style.height = "auto";
+      input.style.height = input.scrollHeight + 2 + "px";
+    };
+    resize();
+    window.addEventListener("resize", resize);
+    return () => window.removeEventListener("resize", resize);
+  }, [props.value]);
+  return <textarea ref={field} rows={1} {...props} onChange={event=>{
+    event.target.value = event.target.value.replace(/[\r\n]+/g, " ");
+    onChange(event);
+  }} />;
+}
+
 export function WritingField({
+  card,
+  initialPreview = false,
   titleField,
   previewTitle,
   label,
@@ -37,8 +58,11 @@ export function WritingField({
   const insertionRange = useRef(null);
   const valueRef = useRef(value);
   valueRef.current = value;
-  const [preview, setPreview] = useState(false),
-    textarea = useRef(null),
+  const [preview, setPreview] = useState(initialPreview);
+  const [mode, setMode] = useState("card");
+  const reader = { title: previewTitle, bodyMarkdown: value };
+  const heading = card ? memoryReaderTitle(reader) : previewTitle || "Page title";
+  const textarea = useRef(null),
     id = useId();
   useEffect(() => {
     if (!textarea.current) return;
@@ -93,6 +117,10 @@ export function WritingField({
           </Button>
         </div>
       </div>
+      {preview && card && <div className="preview-modes">
+        <Button type="button" variant="ghost" aria-pressed={mode==="card"} onClick={()=>setMode("card")}>Card</Button>
+        <Button type="button" variant="ghost" aria-pressed={mode==="text"} onClick={()=>setMode("text")}>Full text</Button>
+      </div>}
       {!preview ? (
         <>
           <div className="admin-markdown-tools" role="toolbar" aria-label="Formatting">
@@ -136,13 +164,13 @@ export function WritingField({
             rows={6}
           />
         </>
-      ) : (
+      ) : card && mode === "card" ? card : (
         <div className="markdown-preview admin-writing-preview" aria-label={`${label} preview`}>
-          {titleField && (
-            <h2 className="editorial-preview-title">{previewTitle || "Page title"}</h2>
+          {titleField && heading && (
+            <h2 className="editorial-preview-title">{heading}</h2>
           )}
           {value.trim() ? (
-            <div dangerouslySetInnerHTML={{ __html: markdownToHtml(value) }} />
+            <div dangerouslySetInnerHTML={{ __html: markdownToHtml(card ? memoryBody(reader) : value) }} />
           ) : (
             <p>Your writing preview will appear here.</p>
           )}
@@ -181,7 +209,7 @@ function FieldInput({ label, ...props }) {
     </label>
   );
 }
-function PageList({ data, editPage, createPage }) {
+function PageList({ data, editPage, createPage, openMenu }) {
   const [query, setQuery] = useState(""),
     [status, setStatus] = useState("all");
   const pages = (data.pages || []).filter(
@@ -215,7 +243,12 @@ function PageList({ data, editPage, createPage }) {
         <span className="admin-workspace-count">{pages.length} pages</span>
       </div>
       <div className="admin-page-list">
-        {pages.map((page) => (
+        {pages.map((page) => {
+          const links = data.menu.filter(item => item.type === "PAGE" && item.targetValue === page.slug);
+          const active = links.find(item => item.isVisible && (!item.parentId || data.menu.some(group=>group.id===item.parentId && group.isVisible)));
+          const link = active || links[0];
+          const parent = data.menu.find(item=>item.id===link?.parentId);
+          return <div key={page.id} className="page-library-row">
           <button
             className="admin-page-row"
             type="button"
@@ -225,12 +258,14 @@ function PageList({ data, editPage, createPage }) {
             <File size={21} strokeWidth={1.4} />
             <span>
               <strong>{page.title}</strong>
-              <small>{page.excerpt || `Navigation key: ${page.slug}`}</small>
+              <small>{active && page.status==="PUBLISHED" ? "In footer" : "Not in footer"}{parent && " · " + parent.label}</small>
             </span>
             <span className="admin-page-status">{page.status.toLowerCase()}</span>
             <ArrowRight size={17} />
           </button>
-        ))}
+          {link && <button className="page-footer-link" onClick={()=>openMenu(link.id)} aria-label={"Navigation for " + page.title}>Navigation</button>}
+        </div>;
+        })}
       </div>
       {!pages.length ? (
         <div className="admin-workspace-empty">
@@ -475,7 +510,7 @@ function PageEditorWorkspace({
             value={draft.bodyMarkdown}
             onChange={(bodyMarkdown) => update({ bodyMarkdown })}
             titleField={
-              <input
+              <DocumentTitle
                 aria-label="Title"
                 className="editorial-title"
                 required

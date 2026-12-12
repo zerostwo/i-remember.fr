@@ -399,15 +399,20 @@
       document.querySelector(".add-steps-message").addEventListener("input", function (event) {
         draft.captureField(event.target);
       });
+      var resumeSearch = null;
       var cancel = button("×", label("Cancel memory", "Annuler le souvenir", "取消添加回忆"), function () {
         if (state.busy || confirming) return;
         if (draft.hasContent() && !window.confirm(label("Discard this draft and its saved changes?", "Abandonner ce brouillon et ses modifications enregistrées ?", "放弃这份草稿并清除已保存的内容？"))) return;
-        if (draft.clear()) steps.hide();
+        if (!draft.clear()) return;
+        steps.hide();
+        if (resumeSearch) resumeSearch();
+        resumeSearch = null;
       });
       cancel.className = "photo-draft-cancel";
       document.querySelector(".add-steps").appendChild(cancel);
       var originalShow = steps.show;
       steps.show = function (step) {
+        resumeSearch = window.__REVIVAL_PAUSE_SEARCH__?.();
         var saved = draft.open();
         state.photos = Array.isArray(saved.photos) ? saved.photos.filter(function (photo) {
           return photo && /^revival-[a-z0-9-]+$/i.test(photo.fileId) && photo.crop &&

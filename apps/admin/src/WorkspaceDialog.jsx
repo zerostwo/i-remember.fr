@@ -25,7 +25,7 @@ export function Modal({ title, description, children, open, onClose, className =
               opener.focus({ preventScroll: true });
             }
           }}
-          className={`i-remember-admin dark admin-workspace-dialog ${className}`}
+          className={`i-remember-admin admin-editorial dark admin-workspace-dialog ${className}`}
         >
           <header>
             <div>

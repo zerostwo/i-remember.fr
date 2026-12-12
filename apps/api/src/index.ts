@@ -145,6 +145,7 @@ export function createApiV1Router(dependencies: ApiDependencies = {}) {
   router.add("DELETE", "/api/v1/pages/:slug", (context) => pages.archive(context));
   router.add("GET", "/api/v1/menu-items", (context) => menuItems.list(context));
   router.add("POST", "/api/v1/menu-items", (context) => menuItems.create(context));
+  router.add("POST", "/api/v1/menu-items/reorder", (context) => menuItems.reorder(context));
   router.add("PATCH", "/api/v1/menu-items/:id", (context) => menuItems.update(context));
   router.add("DELETE", "/api/v1/menu-items/:id", (context) => menuItems.delete(context));
   router.add("GET", "/api/v1/public/menu", (context) => publicContent.menu(context));

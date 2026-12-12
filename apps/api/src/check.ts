@@ -278,6 +278,12 @@ class MenuItemRepo implements MenuItemRepository {
     return this.items.filter((item) => item.language === language);
   }
 
+  async reorder(language: string, previous: string[], next: string[]) {
+    const ids = (await this.list(language)).map(item => item.id);
+    assert.deepEqual(previous, ids);
+    this.items.forEach(item => { if (item.language === language) item.position = 10 * (next.indexOf(item.id) + 1); });
+  }
+
   async create(input: MenuItemInput) {
     const item = {
       id: `menu-${this.items.length + 1}`,
@@ -759,6 +765,7 @@ assert.equal(anonymousSubmission.response.status, 201);
 assert.equal(anonymousSubmission.body.data.status, "NORMAL");
 assert.equal(anonymousSubmission.body.data.visibility, "PUBLIC");
 assert.equal(anonymousSubmission.body.data.authorName, "Visitor");
+assert.equal(anonymousSubmission.body.data.metadata.source, "public-submission");
 const publicAfterAnonymous = await json("/api/v1/memories");
 assert.equal(
   publicAfterAnonymous.body.data.some(
@@ -880,6 +887,11 @@ assert.equal(
 
 const anonymousPending = await json("/api/v1/memories?status=PENDING");
 assert.equal(anonymousPending.response.status, 401);
+for (const filter of ["sort=updated_desc", "submissions=true"]) {
+  const url = "/api/v1/memories?" + filter;
+  assert.equal((await json(url)).response.status, 401);
+  assert.equal((await json(url, { headers: adminHeaders })).response.status, 200);
+}
 
 const adminPending = await json("/api/v1/memories?status=PENDING", {
   headers: adminHeaders,
@@ -1299,6 +1311,14 @@ const createdSoundItem = await json("/api/v1/menu-items", {
 });
 assert.equal(createdSoundItem.response.status, 201);
 assert.equal(createdSoundItem.body.data.type, "SOUND");
+
+const orderIds = [createdMenuItem.body.data.id, createdSoundItem.body.data.id];
+for (const [next, status] of [[[orderIds[0], orderIds[0]], 400], [[...orderIds].reverse(), 200]] as const) {
+  const result = await json("/api/v1/menu-items/reorder", {
+    method: "POST", headers: adminHeaders, body: JSON.stringify({ previous: orderIds, next }),
+  });
+  assert.equal(result.response.status, status);
+}
 
 const updatedMenuItem = await json(`/api/v1/menu-items/${createdMenuItem.body.data.id}`, {
   method: "PATCH",

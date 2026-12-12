@@ -67,6 +67,20 @@ try {
   assert.equal(await db.menuItem.count({ where: { type: "PAGE", targetValue: prefix, isVisible: true } }), 0);
   await db.menuItem.delete({ where: { id: duplicateMenu.id } });
   const menus = new PrismaMenuItemRepository(db);
+  // Use a private namespace so this test cannot reorder other fixtures.
+  for (const position of [10, 20]) {
+    await menus.create({
+      uid: prefix + "-order-" + position, language: prefix, position, type: "SEARCH",
+      label: prefix, targetValue: prefix, isVisible: position === 10,
+    });
+  }
+  const order = async () => (await menus.list(prefix)).map(link => link.id);
+  const before = await order();
+  const after = [...before].reverse();
+  await menus.reorder(prefix, before, after);
+  assert.deepEqual(await order(), after);
+  await assert.rejects(menus.reorder(prefix, before, before), error => error.code === "menu_changed");
+  assert.deepEqual(await order(), after);
   const publicContent = new PublicContentService(menus, pages, memories);
   await pages.update(prefix, { navigationVisible: true });
   const automatic = await db.menuItem.findFirstOrThrow({ where: { uid: `page-${draft.id}` } });
@@ -124,9 +138,14 @@ try {
   );
   assert.equal((await pages.get(renamed)).bodyMarkdown, "Updated\n\nFull body.");
   const asset = { url: `/${prefix}/photo.jpg`, type: "image/jpeg", metadata: { order: 0 } };
-  const first = await memories.create({ title: prefix, content: "One", attachments: [asset] });
+  const first = await memories.create({
+    title: prefix, content: "One ".repeat(70), attachments: [asset],
+    metadata: { source: "public-submission" },
+  });
   const second = await memories.create({ title: prefix, content: "Two", attachments: [asset] });
   memoryIds.push(first.id, second.id);
+  const submitted = await memories.list({ submissions: true, longForm: true, q: prefix, sort: "updated_desc" });
+  assert.deepEqual(submitted.map(item => item.id), [first.id]);
   await memories.update(first.publicId, { attachments: [] });
   assert.equal(
     (await memories.get(second.publicId)).attachments.length,

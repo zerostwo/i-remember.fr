@@ -1,14 +1,15 @@
 import { randomUuid } from "./random-id.js";
 import { EditorialLayout, ToolbarTarget } from "./EditorialLayout.jsx";
-import { memoryDate } from "./dates.js";
+import { DashboardView, MemoryView } from "./MemoryLibrary.jsx";
 import { isAudioFile } from "../../../packages/config/src/media-limits.js";
 import { uploadRequest } from "../../../packages/content/src/upload-request.js";
 import { uploadVideoFile } from "../../../packages/content/src/video-upload.js";
 import { isLivePhotoFile } from "../../../packages/content/src/live-photo-upload.js";
 import { MemoryEditor } from "./MemoryEditor.jsx";
 import { MediaLibrary, PagesWorkspace, LeaveDraftDialog } from "./workspace.jsx";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
+  ArrowUp, ArrowDown, GripVertical,
   Download,
   ExternalLink,
   FileText,
@@ -24,7 +25,6 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { DropdownMenu } from "radix-ui";
 import {
   Badge,
   Button,
@@ -45,12 +45,6 @@ import {
   SelectTrigger,
   SelectValue,
   Switch,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   Tabs,
   TabsContent,
   TabsList,
@@ -284,6 +278,12 @@ function v1MemoryAdmin(memory = {}) {
   };
 }
 
+async function fetchRows(filters, signal) {
+  const params = new URLSearchParams({ status: "all", visibility: "all", summary: "true", ...filters });
+  const result = await v1Api("/api/v1/memories?" + params, { envelope: true, signal });
+  return { rows: result.data.map(v1MemoryAdmin), total: result.pagination.total };
+}
+
 function v1PageAdmin(page = {}) {
   return {
     ...page,
@@ -392,21 +392,6 @@ function downloadBlob(filename, value, type) {
   anchor.click();
   anchor.remove();
   URL.revokeObjectURL(url);
-}
-
-function containsQuery(values, query) {
-  if (!query) return true;
-  return values.join(" ").toLowerCase().includes(query.toLowerCase());
-}
-
-function StatusBadge({ value }) {
-  const status = String(value || "unknown").toLowerCase();
-  const label = status === "pending" ? "draft" : status;
-  return (
-    <Badge variant="outline" className={cn("admin-status capitalize", `admin-status-${status}`)}>
-      {label}
-    </Badge>
-  );
 }
 
 function AdminSelect({ value, onValueChange, options, placeholder, className, ariaLabel }) {
@@ -642,8 +627,7 @@ export function AdminApp() {
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [search, setSearch] = useState("");
-  const [memoryFilter, setMemoryFilter] = useState("all");
+  const listContext = useRef(window.history.state?.memoryList || null);
   const [selectedMemoryId, setSelectedMemoryId] = useState(memoryIdFromLocation);
   const [selectedPageSlug, setSelectedPageSlug] = useState(() => new URLSearchParams(window.location.search).get("slug") || "");
   const [selectedMenuId, setSelectedMenuId] = useState(null);
@@ -841,13 +825,14 @@ export function AdminApp() {
     }
     if (!canLeaveEditor(() => navigate(nextRoute, nextSettingsTab))) return;
     reportDirty(false);
-    setSearch("");
+
     setNewDraftVersion(value => value + 1);
     const target = routeMap.has(nextRoute) ? nextRoute : "dashboard";
     if (target !== "menus") setNewMenuItem(null);
-    const targetPath = pathForRoute(target);
+    const list = target === "memory" && listContext.current;
+    const targetPath = list?.path || pathForRoute(target);
     if (window.location.pathname !== targetPath) {
-      window.history.pushState({ route: target }, "", targetPath);
+      window.history.pushState(list?.state || { route: target }, "", targetPath);
     }
     locationRef.current = window.location.href;
     setRoute(target);
@@ -937,6 +922,7 @@ export function AdminApp() {
     if (!canLeaveEditor(handleLogout)) return;
     reportDirty(false);
     adminToken("");
+    listContext.current = null;
     setAuthenticated(false);
     setData(null);
     window.history.replaceState({ route: "dashboard" }, "", "/admin");
@@ -994,7 +980,7 @@ export function AdminApp() {
       });
       if (previous?.id !== saved.id) {
         setSelectedMemoryId(saved.id);
-        window.history.replaceState({ route: "memory-editor" }, "", `/admin/memory/editor?id=${encodeURIComponent(saved.id)}`);
+        window.history.replaceState({ route: "memory-editor", memoryList: listContext.current }, "", `/admin/memory/editor?id=${encodeURIComponent(saved.id)}`);
         locationRef.current = window.location.href;
       }
       return saved;
@@ -1014,7 +1000,7 @@ export function AdminApp() {
     setNewDraftVersion((value) => value + 1);
     reportDirty(false);
     setSelectedMemoryId(null);
-    window.history.pushState({ route: "memory-editor" }, "", "/admin/memory/editor?new=1");
+    window.history.pushState({ route: "memory-editor", memoryList: listContext.current }, "", "/admin/memory/editor?new=1");
     locationRef.current = window.location.href;
     setRoute("memory-editor");
   }
@@ -1040,7 +1026,7 @@ export function AdminApp() {
     setSelectedMemoryId(id);
     setNewMemoryAttachment(null);
     window.history.pushState(
-      { route: "memory-editor" },
+      { route: "memory-editor", memoryList: listContext.current },
       "",
       `/admin/memory/editor?id=${encodeURIComponent(id)}&section=${encodeURIComponent(section)}`,
     );
@@ -1128,6 +1114,23 @@ export function AdminApp() {
   }
 
   function createPage() { editPage(); }
+
+  function openMenu(id) {
+    if (!canLeaveEditor(() => openMenu(id))) return;
+    setSelectedMenuId(id);
+    setNewMenuItem(null);
+    navigate("menus");
+  }
+
+  async function reorderMenu(next) {
+    if (dirtyRef.current || newMenuItem) return;
+    await runEditorAction("Order saved", async () => {
+      await v1Api("/api/v1/menu-items/reorder?language=" + encodeURIComponent(data.language), {
+        method: "POST", body: JSON.stringify({ previous: data.menu.map(link => link.id), next }),
+      });
+      await refreshData();
+    });
+  }
 
   async function saveMenuItem(id, payload) {
     return runEditorAction("Changes saved", async () => {
@@ -1270,7 +1273,7 @@ export function AdminApp() {
   }
 
   const currentRoute = routeMap.get(route) || routeMap.get("dashboard");
-  const editorial = ["memory-editor", "page-editor", "attachments", "menus", "settings"].includes(route);
+  const hasCustomToolbar = ["memory-editor", "page-editor", "attachments", "menus", "settings"].includes(route);
   const activeRoute = route === "memory-editor" ? "memory" : route === "page-editor" ? "pages" : route;
 
   if (checkingSession) {
@@ -1289,7 +1292,7 @@ export function AdminApp() {
   }
 
   return (
-    <main className={cn("i-remember-admin dark min-h-screen bg-background text-foreground", editorial && "admin-editorial")}>
+    <main className="i-remember-admin dark min-h-screen bg-background text-foreground admin-editorial">
       <div className={cn("admin-shell", sidebarCollapsed && "is-collapsed")}>
         <AdminSidebar
           route={activeRoute}
@@ -1309,22 +1312,17 @@ export function AdminApp() {
             >
               <MenuIcon />
             </button>
-            {editorial ? (
-              <div className="editorial-toolbar" ref={setToolbarTarget} />
-            ) : (
-              <>
-                <div className="admin-page-heading min-w-0">
-                  <h1>{currentRoute.title}</h1>
-                  <p>{editorDirty ? "Unsaved changes" : currentRoute.description}</p>
-                </div>
-                <TopBarAction route={route} createMemory={createMemory} createPage={createPage} />
-              </>
-            )}
+            <div className="editorial-toolbar" ref={setToolbarTarget}>
+              {!hasCustomToolbar && <>
+                <h1 className="library-heading">{currentRoute.title}</h1>
+                <div className="editorial-actions"><TopBarAction route={route} createMemory={createMemory} createPage={createPage} /></div>
+              </>}
+            </div>
           </header>
 
           <div className="admin-content">
             {error ? <StatusMessage variant="error" message={error} /> : null}
-            {notice && !(editorial && ["Changes saved", "Content exported"].includes(notice)) ? <StatusMessage message={notice} /> : null}
+            {notice && !(hasCustomToolbar && ["Changes saved", "Order saved", "Content exported"].includes(notice)) ? <StatusMessage message={notice} /> : null}
             {loading && !data ? <LoadingState /> : null}
             {data ? (
               <ToolbarTarget.Provider value={toolbarTarget}><AdminRoute
@@ -1343,10 +1341,15 @@ export function AdminApp() {
                 initialAttachment={newMemoryAttachment}
                 route={route}
                 data={data}
-                search={search}
-                setSearch={setSearch}
-                memoryFilter={memoryFilter}
-                setMemoryFilter={setMemoryFilter}
+                listContext={listContext}
+                locationRef={locationRef}
+                fetchRows={fetchRows}
+                openList={(query) => {
+                  listContext.current = {path: "/admin/memory" + query, state: {route:"memory"}};
+                  navigate("memory");
+                }}
+                openMenu={openMenu}
+                reorderMenu={reorderMenu}
                 selectedMemoryId={selectedMemoryId}
                 setSelectedMemoryId={setSelectedMemoryId}
                 selectedPageSlug={selectedPageSlug}
@@ -1775,15 +1778,17 @@ function Spotlight({ open, data, close, navigate, createMemory, createPage, edit
   const inputRef = useRef(null);
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [looking, setLooking] = useState(false);
   const [found, setFound] = useState([]), [searchError, setSearchError] = useState("");
   useEffect(() => {
     if (!open) return;
     const controller = new AbortController();
-    setFound([]); setSearchError("");
+    setFound([]); setSearchError(""); setLooking(true);
     const timer = setTimeout(() => {
       v1Api(`/api/v1/memories?status=all&visibility=all&summary=true&limit=6&q=${encodeURIComponent(query.trim())}`, { signal: controller.signal })
         .then(rows => { if (!controller.signal.aborted) setFound(rows.map(v1MemoryAdmin)); })
-        .catch(err => { if (!controller.signal.aborted) setSearchError(err.message); });
+        .catch(err => { if (!controller.signal.aborted) setSearchError(err.message); })
+        .finally(() => { if (!controller.signal.aborted) setLooking(false); });
     }, 180);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [open, query]);
@@ -1798,7 +1803,7 @@ function Spotlight({ open, data, close, navigate, createMemory, createPage, edit
   const results = [
     { group: "Quick actions", label: "New memory", meta: "N", action: createMemory },
     { group: "Quick actions", label: "Create page", meta: "P", action: createPage },
-    ...found
+    ...found.filter(item => !normalizedQuery || item.source !== "page")
       .slice(0, normalizedQuery ? 6 : 2)
       .map((memory) => ({
         group: "Memories",
@@ -1827,7 +1832,13 @@ function Spotlight({ open, data, close, navigate, createMemory, createPage, edit
       meta: "↗",
       action: () => window.open("/", "_blank", "noopener"),
     },
-  ].filter((result) => result.group !== "Quick actions" || matches(result.label));
+  ].filter((result) => ["Memories", "Pages"].includes(result.group) || matches(result.label));
+  const hits = results.filter(item => ["Memories", "Pages"].includes(item.group)).length;
+  const actions = results.length - hits;
+  const resultSummary = results.length
+    ? [hits && `${hits} content ${hits === 1 ? "match" : "matches"}`,
+       actions && `${actions} ${actions === 1 ? "action" : "actions"}`].filter(Boolean).join(" · ")
+    : "No matching memories, pages or actions";
 
   useEffect(() => {
     if (!open) return;
@@ -1840,11 +1851,16 @@ function Spotlight({ open, data, close, navigate, createMemory, createPage, edit
     setSelectedIndex(0);
   }, [query]);
 
+  useEffect(() => {
+    if (open) dialogRef.current?.querySelector(".is-selected")?.scrollIntoView({ block: "nearest" });
+  }, [selectedIndex, open]);
+
   if (!open) return null;
 
   const runResult = (result) => {
+    if (!result) return;
     close();
-    result?.action?.();
+    result.action();
   };
 
   return (
@@ -1907,7 +1923,7 @@ function Spotlight({ open, data, close, navigate, createMemory, createPage, edit
               {results.map((result, index) =>
                 result.group === group ? (
                   <button
-                    key={`${group}-${result.label}`}
+                    key={`${group}-${index}-${result.label}`}
                     className={selectedIndex === index ? "is-selected" : ""}
                     type="button"
                     onMouseEnter={() => setSelectedIndex(index)}
@@ -1922,7 +1938,7 @@ function Spotlight({ open, data, close, navigate, createMemory, createPage, edit
           ))}
         </div>
         <footer>
-          <span>{results.length} results</span>
+          <span role="status">{searchError || (looking ? "Searching…" : resultSummary)}</span>
           <span>Searches your admin content only</span>
         </footer>
       </section>
@@ -1958,7 +1974,7 @@ function LoadingState() {
 function AdminRoute(props) {
   switch (props.route) {
     case "memory":
-      return <MemoryView {...props} />;
+      return <MemoryView key={props.newDraftVersion} {...props} />;
     case "memory-editor":
       return <MemoryEditorView {...props} />;
     case "pages":
@@ -1999,357 +2015,8 @@ function AdminRoute(props) {
         />
       );
     default:
-      return (
-        <DashboardView
-          data={props.data}
-          navigate={props.navigate}
-          createMemory={props.createMemory}
-          createPage={props.createPage}
-          editMemory={props.editMemory}
-        />
-      );
+      return <DashboardView {...props} />;
   }
-}
-
-function DashboardView({ data, navigate, createMemory, createPage, editMemory }) {
-  const counts = data.counts || {};
-  const queue = data.memories.slice(0, 5);
-  const settings = data.settings || {};
-  const published = Number(counts.publishedMemory || 0);
-  const submissions = settings.anonymousSubmissions ? "On" : "Off";
-  const submissionDetail = settings.anonymousSubmissions
-    ? "Publishes immediately"
-    : "Public form is closed";
-
-  return (
-    <div className="admin-dashboard">
-      <p className="admin-section-label">At a glance</p>
-      <div className="admin-metrics">
-        <MetricCard
-          label="Published memories"
-          value={published}
-          detail={`${counts.pendingMemory || 0} waiting or in draft`}
-          tone="success"
-        />
-        <MetricCard
-          label="Anonymous submissions"
-          value={submissions}
-          detail={submissionDetail}
-          tone="blue"
-        />
-        <MetricCard
-          label="Media library"
-          value={counts.attachments || 0}
-          detail={`${counts.pages || 0} pages in your archive`}
-          tone="amber"
-        />
-      </div>
-      <div className="admin-dashboard-grid">
-        <Card className="admin-recent-card">
-          <CardHeader>
-            <CardTitle>Recent memories</CardTitle>
-            <CardDescription>
-              Pick up where you left off.
-            </CardDescription>
-            <CardAction>
-              <Button variant="outline" onClick={() => navigate("memory")}>
-                View all
-              </Button>
-            </CardAction>
-          </CardHeader>
-          <CardContent>
-            <div className="admin-recent-head">
-              <span>Title</span>
-              <span>Status</span>
-              <span>Updated</span>
-            </div>
-            <div className="admin-recent-list">
-              {queue.length ? (
-                queue.map((memory) => (
-                  <button
-                    className="admin-recent-row"
-                    key={memory.id}
-                    type="button"
-                    onClick={() => editMemory(memory.id)}
-                  >
-                    <span>
-                      <strong>{memory.title || memory.excerpt}</strong>
-                      <small>{memory.author || "Songqi"}</small>
-                    </span>
-                    <StatusBadge value={memory.status} />
-                    <time>
-                      {memory.updatedAt
-                        ? new Date(memory.updatedAt).toLocaleDateString(undefined, {
-                            month: "short",
-                            day: "numeric",
-                          })
-                        : "—"}
-                    </time>
-                  </button>
-                ))
-              ) : (
-                <p className="admin-empty">No memories yet. Start with your first note.</p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-        <aside className="admin-dashboard-rail">
-          <Card>
-            <CardHeader>
-              <CardTitle>Quick actions</CardTitle>
-            </CardHeader>
-            <CardContent className="admin-quick-actions">
-              <button type="button" onClick={() => createMemory()}>
-                <span>Write a memory</span>
-                <small>New entry</small>
-              </button>
-              <button type="button" onClick={createPage}>
-                <span>Create a page</span>
-                <small>Markdown page</small>
-              </button>
-              <a href="/" target="_blank" rel="noreferrer">
-                <span>Open public site</span>
-                <small>songqi.org ↗</small>
-              </a>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>Site tools</CardTitle>
-            </CardHeader>
-            <CardContent className="admin-attention">
-              {!settings.tracking?.enabled ? (
-                <button type="button" onClick={() => navigate("settings")}>
-                  <strong>Connect self-hosted Umami</strong>
-                  <span>Open Site settings →</span>
-                </button>
-              ) : (
-                <p className="admin-ok">Umami tracking is enabled.</p>
-              )}
-              <button type="button" onClick={() => navigate("settings", "backup")}>
-                <strong>Review full backup options</strong>
-                <span>Open Backup settings →</span>
-              </button>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle>Public submissions</CardTitle>
-              <CardAction>
-                <span className={settings.anonymousSubmissions ? "admin-ok" : "admin-muted"}>
-                  {settings.anonymousSubmissions ? "Enabled" : "Disabled"}
-                </span>
-              </CardAction>
-            </CardHeader>
-            <CardContent className="admin-submission-copy">
-              <p>
-                {settings.anonymousSubmissions
-                  ? "Visitors can add a memory without signing in. New submissions publish immediately unless you change their status."
-                  : "The anonymous New Memory form is currently unavailable to visitors."}
-              </p>
-              <button type="button" onClick={() => navigate("settings")}>
-                Review submission settings →
-              </button>
-            </CardContent>
-          </Card>
-        </aside>
-      </div>
-    </div>
-  );
-}
-
-function MetricCard({ label, value, detail, tone }) {
-  return (
-    <Card className="admin-metric-card">
-      <CardContent>
-        <span>{label}</span>
-        <strong>{value}</strong>
-        <small className={`tone-${tone}`}>{detail}</small>
-      </CardContent>
-    </Card>
-  );
-}
-
-function MemoryActions({ memory, canonicalUrl, editMemory }) {
-  const [trigger, setTrigger] = useState(null);
-
-  return (
-    <DropdownMenu.Root modal={false}>
-      <DropdownMenu.Trigger asChild>
-        <Button
-          ref={setTrigger}
-          variant="outline"
-          size="sm"
-          aria-label={`Actions for ${memory.title}`}
-        >
-          More
-        </Button>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Portal container={trigger?.closest(".i-remember-admin")}>
-        <DropdownMenu.Content
-          className="admin-memory-actions"
-          align="end"
-          sideOffset={4}
-          collisionPadding={12}
-        >
-          <DropdownMenu.Item onSelect={() => editMemory(memory.id)}>Edit</DropdownMenu.Item>
-          <DropdownMenu.Item onSelect={() => editMemory(memory.id, "settings")}>
-            Settings
-          </DropdownMenu.Item>
-          <DropdownMenu.Item
-            onSelect={() =>
-              navigator.clipboard?.writeText(
-                `${String(canonicalUrl || window.location.origin).replace(/\/$/, "")}${memory.publicUrl}`,
-              )
-            }
-          >
-            Copy share link
-          </DropdownMenu.Item>
-          <DropdownMenu.Item asChild>
-            <a href={memory.publicUrl} target="_blank" rel="noreferrer">
-              Open public
-            </a>
-          </DropdownMenu.Item>
-        </DropdownMenu.Content>
-      </DropdownMenu.Portal>
-    </DropdownMenu.Root>
-  );
-}
-
-function MemoryView({ data, search, setSearch, memoryFilter, setMemoryFilter, editMemory, refreshData }) {
-  const [page, setPage] = useState(1);
-  const [viewOrder, setViewOrder] = useState(null);
-  const [refreshingViews, setRefreshingViews] = useState(false);
-  const [result, setResult] = useState({ data: [], total: 0 });
-  const [pending, setPending] = useState(true), [error, setError] = useState("");
-  const pageSize = 25;
-  const pageCount = Math.max(1, Math.ceil(result.total / pageSize));
-  const currentPage = Math.min(page, pageCount);
-  const pageItems = result.data;
-  useEffect(() => { setPage(1); }, [search, memoryFilter, viewOrder]);
-  useEffect(() => {
-    const controller = new AbortController();
-    setPending(true); setError("");
-    const timer = setTimeout(() => {
-      const params = new URLSearchParams({ status: ({ pending: "PENDING", published: "NORMAL", archived: "ARCHIVED" })[memoryFilter] || "all", visibility: "all", summary: "true", limit: String(pageSize), offset: String((page - 1) * pageSize), q: search.trim() });
-      if (memoryFilter === "long") params.set("longForm", "true");
-      if (viewOrder) params.set("sort", viewOrder === "descending" ? "views_desc" : "views_asc");
-      v1Api(`/api/v1/memories?${params}`, { envelope: true, signal: controller.signal }).then(payload => {
-        if (controller.signal.aborted) return;
-        setResult({ data: payload.data.map(v1MemoryAdmin), total: payload.pagination.total });
-        const last = Math.max(1, Math.ceil(payload.pagination.total / pageSize));
-        if (page > last) setPage(last);
-      }).catch(err => { if (!controller.signal.aborted) setError(err.message); })
-        .finally(() => { if (!controller.signal.aborted) setPending(false); });
-    }, search.trim() ? 180 : 0);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [page, search, memoryFilter, viewOrder, data]);
-
-  return (
-    <div className="grid gap-5">
-      <Card className="admin-list-card">
-        <CardContent className="grid gap-4">
-          <div className="admin-list-toolbar">
-            <Tabs value={memoryFilter} onValueChange={setMemoryFilter}>
-              <TabsList>
-                <TabsTrigger value="all">All</TabsTrigger>
-                <TabsTrigger value="pending">Draft</TabsTrigger>
-                <TabsTrigger value="published">Published</TabsTrigger>
-                <TabsTrigger value="long">Long form</TabsTrigger>
-                <TabsTrigger value="archived">Archived</TabsTrigger>
-              </TabsList>
-            </Tabs>
-            <div className="admin-inline-search">
-              <Search />
-              <Input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search memories"
-                type="search"
-              />
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
-            <span>Views count memory opens, not unique visitors.</span>
-            <Button variant="ghost" size="sm" disabled={refreshingViews} onClick={async () => {
-              setRefreshingViews(true);
-              try { await refreshData(); } finally { setRefreshingViews(false); }
-            }}>{refreshingViews ? "Refreshing…" : "Refresh views"}</Button>
-          </div>
-          {pending ? <p role="status">Loading memories…</p> : null}
-          {error ? <p role="alert">{error}</p> : null}
-          {!pending && !error && !result.total ? <p>No memories match these filters.</p> : null}
-          <Table className="admin-responsive-memory-table">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Memory</TableHead>
-                <TableHead>Author</TableHead>
-                <TableHead aria-sort={viewOrder || "none"}>
-                  <button type="button" className="min-h-11 cursor-pointer" aria-label="Sort by views"
-                    onClick={() => setViewOrder(value => value === "descending" ? "ascending" : "descending")}>
-                    Views {viewOrder === "descending" ? "↓" : viewOrder === "ascending" ? "↑" : "↕"}
-                  </button>
-                </TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Updated</TableHead>
-                <TableHead className="text-right">More</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {pageItems.map((memory) => (
-                <TableRow key={memory.id}>
-                  <TableCell className="min-w-72">
-                    <button type="button" className="admin-memory-title-button" onClick={() => editMemory(memory.id)}><MemoryListItem memory={memory} compact /></button>
-                  </TableCell>
-                  <TableCell data-label="Author">{memory.author}</TableCell>
-                  <TableCell data-label="Views">{memory.viewCount || 0}</TableCell>
-                  <TableCell>
-                    <StatusBadge value={memory.status} />
-                  </TableCell>
-                  <TableCell data-label="Updated" className="text-muted-foreground">
-                    {memory.updatedAt
-                      ? memoryDate(memory.updatedAt, data.settings?.timezone)
-                      : "--"}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <MemoryActions
-                      memory={memory}
-                      canonicalUrl={data.settings?.canonicalUrl}
-                      editMemory={editMemory}
-                    />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          <div className="flex flex-col gap-2 border-t pt-3 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
-            <span>
-              Showing {result.total ? (currentPage - 1) * pageSize + 1 : 0}-
-              {Math.min(currentPage * pageSize, result.total)} of {result.total}
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={pending || currentPage <= 1}
-                onClick={() => setPage((value) => Math.max(1, value - 1))}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={pending || currentPage >= pageCount}
-                onClick={() => setPage((value) => Math.min(pageCount, value + 1))}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
-  );
 }
 
 function MemoryEditorView({ data, selectedMemoryId, newDraftVersion, navigate, ...props }) {
@@ -2368,26 +2035,6 @@ function MemoryEditorView({ data, selectedMemoryId, newDraftVersion, navigate, .
   );
 }
 
-function MemoryListItem({ memory, compact = false }) {
-  return (
-    <div
-      className={cn(
-        "flex items-center gap-3",
-        !compact && "rounded-lg border bg-background/40 p-3",
-      )}
-    >
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium">{memory.title || memory.excerpt}</p>
-        <p className="truncate text-xs text-muted-foreground">
-          {memory.language?.toUpperCase()} · {memory.source || "archive"}
-          {memory.memoryDate && <> · <time dateTime={memory.memoryDate}>{memory.memoryDate}</time></>}
-        </p>
-      </div>
-      {!compact ? <StatusBadge value={memory.status} /> : null}
-    </div>
-  );
-}
-
 const displayType = (value) => value.charAt(0).toUpperCase() + value.slice(1).toLowerCase();
 
 function MenusView({
@@ -2396,7 +2043,8 @@ function MenusView({
   savingOther,
   editorDirty,
   notice,
-  search,
+  reorderMenu,
+  editPage,
   selectedMenuId,
   setSelectedMenuId,
   newMenuItem,
@@ -2409,10 +2057,24 @@ function MenusView({
   const roots = [];
   for (const item of menu) (groups.get(item.parentId) || roots).push(item);
   const ordered = roots.flatMap((item) => [item, ...(groups.get(item.id) || [])]);
-  const filtered = ordered.filter((item) =>
-    containsQuery([item.label, item.type, item.targetValue, item.url], search),
-  );
-  const selected = newMenuItem || menu.find((item) => item.id === selectedMenuId) || filtered[0];
+  const dragging = useRef(null);
+  const locked = Boolean(editorDirty || newMenuItem || savingOther);
+  function siblings(item) {
+    return groups.get(item.parentId) || roots;
+  }
+  function move(item, target) {
+    if (locked || !item || !target || item === target || item.parentId !== target.parentId) return;
+    const peers = [...siblings(item)];
+    const to = peers.indexOf(target);
+    peers.splice(peers.indexOf(item), 1);
+    peers.splice(to, 0, item);
+    // Only change order among siblings. Keep hidden and built-in items in the same transaction.
+    let index = 0;
+    const peerSet = new Set(peers);
+    const next = data.menu.map(link => peerSet.has(link) ? peers[index++].id : link.id);
+    reorderMenu(next);
+  }
+  const selected = newMenuItem || menu.find((item) => item.id === selectedMenuId) || ordered[0];
   const details = useRef(null);
   const list = useRef(null);
   const [complete, setComplete] = useState(false);
@@ -2427,7 +2089,7 @@ function MenusView({
       title="Navigation"
       description="Arrange the links in your site’s footer."
       status={
-        savingOther ? "Saving…" : editorDirty ? "Edited" : notice === "Changes saved" ? notice : ""
+        savingOther ? "Saving…" : editorDirty ? "Edited" : ["Changes saved", "Order saved"].includes(notice) ? notice : ""
       }
       action={
         <Button form="navigation-form" type="submit" disabled={!editorDirty || !complete || savingOther}>
@@ -2438,12 +2100,34 @@ function MenusView({
       <div className="editorial-nav-grid">
         <section className="editorial-nav-list" ref={list}>
           <h2>Footer links</h2>
-          {filtered.map((item) => (
+          {ordered.map((item) => {
+            const peers = siblings(item);
+            const index = peers.indexOf(item);
+            return <div key={item.id} data-link-id={item.id} className={"footer-order-row" + (item.parentId ? " is-child" : "")}>
+              <span className="order-handle" aria-hidden="true"
+                onPointerDown={event => {
+                  if (locked || peers.length < 2) return;
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  dragging.current = item;
+                }}
+                onPointerMove={event => {
+                  if (dragging.current !== item) return;
+                  const target = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-link-id]");
+                  list.current.querySelector(".drop-target")?.classList.remove("drop-target");
+                  if (peers.some(peer => peer.id === target?.dataset.linkId)) target.classList.add("drop-target");
+                }}
+                onLostPointerCapture={() => {
+                  dragging.current = null;
+                  list.current?.querySelector(".drop-target")?.classList.remove("drop-target");
+                }}
+                onPointerUp={event => {
+                  const target = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-link-id]");
+                  move(dragging.current, peers.find(peer => peer.id === target?.dataset.linkId));
+                }}><GripVertical size={16}/></span>
             <button
-              key={item.id}
               type="button"
               aria-pressed={selected?.id === item.id}
-              className={cn("editorial-nav-row", item.parentId && "is-child")}
+              className="editorial-nav-row"
               onClick={() => {
                 setSelectedMenuId(item.id);
                 revealDetails();
@@ -2455,7 +2139,10 @@ function MenusView({
                 {!item.isVisible && " · Hidden"}
               </span>
             </button>
-          ))}
+            <button className="order-step" aria-label={"Move " + item.label + " up"} disabled={locked || !index} onClick={()=>move(item, peers[index-1])}><ArrowUp size={16}/></button>
+            <button className="order-step" aria-label={"Move " + item.label + " down"} disabled={locked || index===peers.length-1} onClick={()=>move(item, peers[index+1])}><ArrowDown size={16}/></button>
+            </div>;
+          })}
           <Button
             variant="ghost"
             type="button"
@@ -2476,6 +2163,8 @@ function MenusView({
           >
             ↑ Footer links
           </button>
+          {selected?.type === "PAGE" && selected.targetValue && !newMenuItem &&
+            <Button type="button" variant="link" onClick={()=>editPage(selected.targetValue)}>Edit linked page</Button>}
           <MenuEditor
             reportComplete={setComplete}
             key={selected?.uid}
@@ -2558,7 +2247,7 @@ function MenuEditor({ item, pages, menu, onSave, onDelete, reportDirty, reportCo
           }}
         >
           <FieldGroup>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div>
               <TextField
                 label="Label"
                 autoFocus={!item.id}
@@ -2566,12 +2255,6 @@ function MenuEditor({ item, pages, menu, onSave, onDelete, reportDirty, reportCo
                 required
                 value={draft.label}
                 onChange={(value) => update("label", value)}
-              />
-              <TextField
-                label="Position"
-                value={String(draft.position || 0)}
-                onChange={(value) => update("position", Number(value || 0))}
-                type="number"
               />
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -2660,9 +2343,15 @@ function MenuEditor({ item, pages, menu, onSave, onDelete, reportDirty, reportCo
   );
 }
 
-function SettingsGroup({ title, children }) {
+function SettingsGroup({ title, children, collapsible = false }) {
+  if (collapsible) return (
+    <details className="editorial-settings-group" id={title.replaceAll(" ", "-")}>
+      <summary>{title}</summary>
+      <div className="editorial-rows">{children}</div>
+    </details>
+  );
   return (
-    <section className="editorial-settings-group">
+    <section className="editorial-settings-group" tabIndex={-1} id={title.replaceAll(" ","-")}>
       <h2>{title}</h2>
       <div className="editorial-rows">{children}</div>
     </section>
@@ -2757,18 +2446,24 @@ function SettingsView({
                     if (result) setSiteDraft(editableSiteSettings({ ...settings, ...result }));
                   }}
                 >
+                  <div className="site-jump">
+                    <select aria-label="Go to site section" value="" onChange={event=>{
+                      const group = document.getElementById(event.target.value);
+                      if (group?.tagName === "DETAILS") group.open = true;
+                      group?.focus({preventScroll:true});
+                      group?.scrollIntoView({block:"start"});
+                    }}>
+                      <option value="" disabled>Jump to section…</option>
+                      {["Site identity", "Search appearance", "Owner information", "Submissions", "Memory cards", "Language and region", "Umami analytics"].map(name=>
+                        <option key={name} value={name.replaceAll(" ","-")}>{name}</option>)}
+                    </select>
+                  </div>
                   <SettingsGroup title="Site identity">
                     <TextField
                       label="Site name"
                       description="The preferred name above your URL in search results."
                       value={siteDraft.siteName}
                       onChange={(value) => updateSite("siteName", value)}
-                    />
-                    <TextField
-                      label="Homepage title"
-                      description="Used in browser titles and page metadata."
-                      value={siteDraft.siteTitle}
-                      onChange={(value) => updateSite("siteTitle", value)}
                     />
                     <TextField
                       label="Canonical URL"
@@ -2778,7 +2473,25 @@ function SettingsView({
                       type="url"
                     />
                   </SettingsGroup>
-                  <SettingsGroup title="Submissions">
+                  <SettingsGroup title="Search appearance">
+                    <TextField
+                      label="Homepage title"
+                      description="Used in browser titles and page metadata."
+                      value={siteDraft.siteTitle}
+                      onChange={(value) => updateSite("siteTitle", value)}
+                    />
+                    <TextareaField rows={3} label="Site description" description="A concise introduction for search results and shared links." value={siteDraft.siteDescription} onChange={(value) => updateSite("siteDescription", value)} />
+                  </SettingsGroup>
+                  <div className="search-sample">
+                    <small>Search preview · {siteDraft.siteName} · {siteDraft.canonicalUrl}</small>
+                    <strong>{siteDraft.siteTitle}</strong>
+                    <p>{siteDraft.siteDescription}</p>
+                  </div>
+                  <SettingsGroup title="Owner information" collapsible>
+                    <TextField label="Owner name" description="Your public name, used in homepage metadata and structured data." value={siteDraft.ownerName} onChange={(value) => updateSite("ownerName", value)} />
+                    <TextField label="Alternate name" description="Another name or spelling, such as your Chinese name. Leave blank if unused." value={siteDraft.ownerAlternateName} onChange={(value) => updateSite("ownerAlternateName", value)} />
+                  </SettingsGroup>
+                  <SettingsGroup title="Submissions" collapsible>
                     <TextField label="Public contact" description="Email address or contact page shown in the submission terms for corrections and removal requests." value={siteDraft.publicContact} onChange={value => updateSite("publicContact", value)} maxLength={500} />
                     <ToggleField
                       className="admin-settings-toggle"
@@ -2788,12 +2501,23 @@ function SettingsView({
                       onCheckedChange={(value) => updateSite("anonymousSubmissions", value)}
                     />
                   </SettingsGroup>
-                  <SettingsGroup title="Search engines">
-                    <TextField label="Site description" description="A concise introduction for search results and shared links." value={siteDraft.siteDescription} onChange={(value) => updateSite("siteDescription", value)} />
-                    <TextField label="Owner name" description="Your public name, used in homepage metadata and structured data." value={siteDraft.ownerName} onChange={(value) => updateSite("ownerName", value)} />
-                    <TextField label="Alternate name" description="Another name or spelling, such as your Chinese name. Leave blank if unused." value={siteDraft.ownerAlternateName} onChange={(value) => updateSite("ownerAlternateName", value)} />
+                  <SettingsGroup title="Memory cards" collapsible>
+                    <ToggleField
+                      className="admin-settings-toggle"
+                      label="Show sharing buttons"
+                      description="Display social sharing on public memories and after submission. Off by default."
+                      checked={siteDraft.memorySharing}
+                      onCheckedChange={(value) => updateSite("memorySharing", value)}
+                    />
+                    <ToggleField
+                      className="admin-settings-toggle"
+                      label="Allow switching between memories"
+                      description="Show memory arrows and allow swipe or keyboard shortcuts to open another memory. Off by default so visitors explore the galaxy. Photo navigation stays available."
+                      checked={siteDraft.memoryNavigation}
+                      onCheckedChange={(value) => updateSite("memoryNavigation", value)}
+                    />
                   </SettingsGroup>
-                  <SettingsGroup title="Language and region">
+                  <SettingsGroup title="Language and region" collapsible>
                       <Field>
                         <FieldLabel>Default language</FieldLabel>
                         <AdminSelect
@@ -2815,23 +2539,7 @@ function SettingsView({
                         onChange={(value) => updateSite("timezone", value)}
                       />
                   </SettingsGroup>
-                  <SettingsGroup title="Memory cards">
-                    <ToggleField
-                      className="admin-settings-toggle"
-                      label="Show sharing buttons"
-                      description="Display social sharing on public memories and after submission. Off by default."
-                      checked={siteDraft.memorySharing}
-                      onCheckedChange={(value) => updateSite("memorySharing", value)}
-                    />
-                    <ToggleField
-                      className="admin-settings-toggle"
-                      label="Allow switching between memories"
-                      description="Show memory arrows and allow swipe or keyboard shortcuts to open another memory. Off by default so visitors explore the galaxy. Photo navigation stays available."
-                      checked={siteDraft.memoryNavigation}
-                      onCheckedChange={(value) => updateSite("memoryNavigation", value)}
-                    />
-                  </SettingsGroup>
-                  <SettingsGroup title="Umami analytics">
+                  <SettingsGroup title="Umami analytics" collapsible>
                     <div className="admin-umami-settings">
                       <ToggleField
                         className="admin-umami-toggle"
@@ -3093,7 +2801,7 @@ function BackupsView() {
               Uploaded files and account credentials are not included.
             </p>
           </div>
-          <details className="admin-backup-guide">
+          <details open className="admin-backup-guide">
             <summary>Full backup and recovery</summary>
             <p>
               A full backup also includes uploaded files, the database, and account secrets. Create

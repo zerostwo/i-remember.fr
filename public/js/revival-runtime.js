@@ -669,6 +669,13 @@
     patched = patched.replace('o.loop=!0,c(0)', 'o.loop=!0,o.preload="auto",u.preload="auto",window.__REVIVAL_AUDIO__={loop:o,add:u},o.hidden=u.hidden=!0,document.body.appendChild(o),document.body.appendChild(u),c(0)')
       .replace('o.play(),o.readyState', 'Promise.resolve(o.play()).catch(function(){}),o.readyState')
       .replace('function l(){u.play()}', 'function l(){Promise.resolve(u.play()).catch(function(){})}');
+    // These two requests are always images. The legacy loader otherwise guesses
+    // from a case-sensitive jpg/png/gif suffix, throwing before the map can boot.
+    patched = patched
+      .replace('"/thumb.jpg",i(f,this))', '"/thumb.jpg",i(f,this),"image")')
+      .replace('"/resized.jpg",i(l,this))', '"/resized.jpg",i(l,this),"image")')
+      .replace('n.src=this.url,n.width?t.onLoad():n.onload=function(){t.onLoad()}',
+        'n.onerror=function(){n.onerror=null;n.onload=function(){t.onLoad()};n.src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"},n.src=this.url,n.width?t.onLoad():n.onload=function(){t.onLoad()}');
     patched = patched.replace('this._onLargePreload.add(t)', 'this.onLargePreloaded.add(t)')
       .replace('if(this.isLargeStartLoading)return;this.isThumbStartLoading=!0', 'if(this.isThumbStartLoading)return;this.isThumbStartLoading=!0')
       .replace('e.UPLOADS_FOLDER+"posts/"+this.img+"/thumb.jpg"', '(this.thumb_url||e.UPLOADS_FOLDER+"posts/"+this.img+"/thumb.jpg")')
@@ -833,13 +840,33 @@
   var searchFeedbackSequence = 0;
   var menuNavigationSequence = 0;
   document.addEventListener("click", function (event) {
-    if (event.target.closest && event.target.closest(".nav-map-wrapper,.nav-search-item-close-btn,.nav-add-btn")) {
+    if (event.target.closest && event.target.closest(".nav-map-wrapper,.nav-search-item-close-btn")) {
       ++searchFeedbackSequence;
       ++menuNavigationSequence;
       showSearchFeedback("", null, false);
     }
   });
+  // The legacy Add action clears the scene before the browser click bubbles,
+  // and some touch devices never deliver that click. Pause at step entry.
+  var currentSearch = null;
+  function pauseSearchForDraft() {
+    var previous = currentSearch;
+    var navigation = ++menuNavigationSequence;
+    if (!previous) return null;
+    if (!previous.payload) ++searchFeedbackSequence;
+    var sequence = searchFeedbackSequence;
+    showSearchFeedback("", null, false);
+    return function () {
+      if (navigation !== menuNavigationSequence || sequence !== searchFeedbackSequence) return;
+      if (!previous.payload?.posts?.length) return submitSearchFallback(previous.query);
+      setSearchFallbackNav(previous.query);
+      showSearchFeedback(previous.query, previous.payload, false, previous.paging);
+      showLegacySearchResults({ data: previous.payload });
+    };
+  }
+
   function showSearchFeedback(query, payload, failed, paging) {
+    currentSearch = query ? { query: query, payload: payload, paging: paging } : null;
     var host = document.body;
     if (!host) return;
     var feedback = document.querySelector(".revival-search-feedback");
@@ -2193,19 +2220,20 @@
             function move(step) {
               if (loading || sequence !== searchFeedbackSequence || (step > 0 ? !next : !pageIndex)) return;
               loading = true;
+              var navigation = menuNavigationSequence;
               var target = pageIndex + step;
               var after = step > 0 ? cursor : cursors[target];
               localApiAjax({ url: url + "&lastId=" + encodeURIComponent(after || "-1"), type: "GET",
                 success: function (response) {
-                  if (sequence !== searchFeedbackSequence) return;
                   loading = false;
+                  if (sequence !== searchFeedbackSequence || navigation !== menuNavigationSequence) return;
                   cursors = cursors.slice(0, target);
                   cursors.push(after);
                   pageIndex = target;
                   renderPage(response.data);
                 }, error: function () {
                   loading = false;
-                  if (sequence === searchFeedbackSequence) {
+                  if (sequence === searchFeedbackSequence && navigation === menuNavigationSequence) {
                     showSearchFeedback(raw, data, false, paging);
                     var feedback = document.querySelector(".revival-search-feedback");
                     var lang = siteLanguage();
@@ -2546,6 +2574,7 @@
   window.setTimeout(applyLanguagePreference, 1800);
   installIntroFastForward();
   installSearchFallback();
+  window.__REVIVAL_PAUSE_SEARCH__ = pauseSearchForDraft;
   window.__REVIVAL_EXIT_SEARCH__ = exitLegacySearch;
   window.__REVIVAL_BIND_INPUT__ = bindLegacyInput;
   window.__REVIVAL_PICK_TOUCH_MEMORY__ = pickTouchMemory;

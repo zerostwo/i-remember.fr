@@ -9,10 +9,4 @@
 .memory-editor .editorial-inspector {
   scroll-margin-top: 80px;
 }
-.memory-editor .editorial-document > .admin-editor-media,
-.memory-card-preview {
-  margin-top: 20px;
-}
-.memory-card-preview[open] iframe {
-  margin-top: 12px;
-}
+.memory-editor .editorial-document > .admin-editor-media { margin-top: 20px; }

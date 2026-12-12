@@ -358,6 +358,14 @@ export class PageController {
 export class MenuItemController {
   constructor(private readonly menuItems: MenuItemService) {}
 
+  async reorder(context: RequestContext) {
+    const principal = authenticate(context.req);
+    requireRole(principal, ["ADMIN"]);
+    const { previous, next } = await readJson(context.req);
+    await this.menuItems.reorder(principal, languageQuery(context.url.searchParams), previous, next);
+    return { success: true, data: { saved: true } };
+  }
+
   async list(context: RequestContext) {
     const data = await this.menuItems.list(
       authenticate(context.req),

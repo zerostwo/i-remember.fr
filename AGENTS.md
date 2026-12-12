@@ -435,3 +435,8 @@ Current backend/product decisions:
   old blog’s calendar date when importing or matching a log entry. Keep it
   separate from system timestamps, leave unknown dates blank, and show it in
   the admin. Imported logs must start as unpublished drafts.
+
+- On 2026-12-12 the owner requested the findings of the December UI review
+  be fixed together for desktop and mobile touch. Extend the approved editorial
+  controls to the dashboard and content lists, prioritize writing and visibility,
+  preserve list context, and keep the public galaxy and submission sequence.
