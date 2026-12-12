@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Admin design review · songqi.org</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        background: #0f1011;
+        color: #f3f4f6;
+        font:
+          14px/1.45 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      a {
+        color: #bdd8ff;
+        text-underline-offset: 3px;
+      }
+      header {
+        background: #0f1011;
+        position: sticky;
+        z-index: 1;
+        top: 0;
+        border-bottom: 1px solid #2b2c2f;
+      }
+      .bar,
+      main,
+      footer {
+        max-width: 1488px;
+        margin: auto;
+        padding: 0 24px;
+      }
+      .bar,
+      nav,
+      .switch {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+      }
+      .bar {
+        justify-content: space-between;
+        min-height: 64px;
+        gap: 14px;
+      }
+      h1 {
+        font-weight: 600;
+        font-size: 14px;
+        margin: 0;
+        white-space: nowrap;
+      }
+      h1 span {
+        font-weight: 400;
+        font-size: 13px;
+        color: #abadb5;
+        margin-left: 9px;
+      }
+      nav a,
+      .switch a {
+        display: flex;
+        align-items: center;
+        min-height: 36px;
+        padding: 0 12px;
+        border-radius: 7px;
+        white-space: nowrap;
+        font-weight: 500;
+        font-size: 13px;
+        text-decoration: none;
+        color: #b7bbc2;
+      }
+      nav a:hover,
+      .switch a:hover {
+        color: #fff;
+        background: #232426;
+      }
+      nav a[aria-current] {
+        color: #c2dcff;
+        background: #202a37;
+      }
+      .switch {
+        background: #1f2022;
+        border-radius: 9px;
+        padding: 3px;
+      }
+      .switch a {
+        min-height: 31px;
+      }
+      .switch a[aria-current] {
+        background: #414348;
+        color: #fff;
+      }
+      a:focus-visible {
+        outline: 2px solid #accfff;
+        outline-offset: -2px;
+      }
+      main {
+        padding-top: 18px;
+      }
+      figure {
+        margin: 0;
+        min-width: 0;
+      }
+      img {
+        display: block;
+        width: 100%;
+        height: auto;
+        max-width: 1440px;
+        outline: 1px solid #303135;
+        border-radius: 10px;
+      }
+      .phones {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 390px));
+        align-items: start;
+        gap: 28px;
+        justify-content: center;
+      }
+      figcaption {
+        color: #b7bbc2;
+        text-align: center;
+        padding: 12px 0 0;
+      }
+      .phones figcaption {
+        padding: 0 0 12px;
+      }
+      footer {
+        padding-block: 24px 32px;
+        display: flex;
+        justify-content: center;
+        gap: 16px;
+        flex-wrap: wrap;
+        color: #aeb0b7;
+        font-size: 13px;
+        text-align: center;
+      }
+      [hidden] {
+        display: none;
+      }
+      @media (max-width: 1040px) {
+        .bar {
+          display: grid;
+          grid-template-columns: 1fr auto;
+          gap: 6px 0;
+          padding: 9px 16px;
+        }
+        nav {
+          grid-row: 2;
+          grid-column: 1/-1;
+          overflow: auto;
+        }
+        nav a,
+        .switch a {
+          min-height: 40px;
+        }
+        main {
+          padding: 14px 12px 0;
+        }
+      }
+      @media (max-width: 520px) {
+        .bar {
+          padding: 6px 9px;
+        }
+        h1 span {
+          display: block;
+          font-size: 12px;
+          margin: 0;
+        }
+        h1 {
+          padding-left: 6px;
+        }
+        nav a,
+        .switch a {
+          padding: 0 10px;
+          min-height: 44px;
+        }
+        main {
+          padding-inline: 0;
+        }
+        main:not(.phones) {
+          overflow: auto;
+        }
+        main:not(.phones) figure {
+          width: 1060px;
+        }
+        img {
+          border-radius: 0;
+          outline: none;
+        }
+        .phones {
+          display: flex;
+          align-items: center;
+          flex-direction: column;
+        }
+        .phones figure {
+          width: min(100%, 390px);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <h1>Design review<span>Sample data</span></h1>
+        <nav aria-label="Screens"></nav>
+        <div class="switch" role="group" aria-label="Device">
+          <a href="#dashboard">Desktop</a><a href="#phone">Phone</a>
+        </div>
+      </div>
+    </header>
+    <main aria-live="polite" aria-label="Design frames"></main>
+    <footer>
+      <span>Static design frames · Sample content and photography</span>
+      <a href="songqi-admin.fig" download>Download .fig</a>
+      <a href="README.md">Design notes &amp; credits</a>
+    </footer>
+    <script>
+      const desktop = {
+        dashboard: [
+          "Dashboard",
+          [1, "Explore the archive by original memory date or by the date each entry was added."],
+        ],
+        media: [
+          "Media library",
+          [2, "See where a file is used without losing your place in the library."],
+        ],
+        selection: [
+          "Add media",
+          [3, "Select in order and check the cover before attaching files."],
+        ],
+        memories: [
+          "Memories",
+          [4, "Find undated entries and add a date without changing publication status."],
+        ],
+        editor: ["Editor", [5, "Return to the source library after editing a draft."]],
+        search: ["Search", [13, "Search across memories and media with Command-K or Control-K."]],
+      };
+      const phone = {
+        phone: [
+          "Dashboard",
+          [6, "Dashboard · Full page"],
+          [7, "Sidebar · Pinned views and recent work"],
+        ],
+        "phone-media": [
+          "Media library",
+          [8, "Browse"],
+          [9, "Preview a Live Photo"],
+          [10, "Retry an upload"],
+        ],
+        "phone-editor": ["Writing", [11, "Edit a draft"], [12, "Choose media in order"]],
+      };
+      const main = document.querySelector("main");
+      const nav = document.querySelector("nav");
+      const devices = document.querySelectorAll(".switch a");
+      function show() {
+        const key = location.hash.slice(1);
+        const mobile =
+          Object.hasOwn(phone, key) ||
+          (!Object.hasOwn(desktop, key) && matchMedia("(max-width: 720px)").matches);
+        const pages = mobile ? phone : desktop;
+        const current = Object.hasOwn(pages, key) ? key : Object.keys(pages)[0];
+        devices.forEach((a, i) => {
+          if (i === Number(mobile)) a.setAttribute("aria-current", "true");
+          else a.removeAttribute("aria-current");
+        });
+        nav.replaceChildren();
+        for (const [id, [name]] of Object.entries(pages)) {
+          const link = document.createElement("a");
+          link.textContent = name;
+          link.href = "#" + id;
+          if (id === current) link.setAttribute("aria-current", "page");
+          nav.append(link);
+        }
+        main.replaceChildren();
+        main.classList.toggle("phones", mobile);
+        for (const [n, caption] of pages[current].slice(1)) {
+          const figure = document.createElement("figure");
+          const image = document.createElement("img");
+          image.src = "frames/" + String(n).padStart(2, "0") + ".png";
+          image.width = mobile ? 390 : 1440;
+          image.height = mobile ? (n === 6 ? 1300 : 844) : 920;
+          image.alt = pages[current][0] + " design, frame " + n;
+          const label = document.createElement("figcaption");
+          label.textContent = caption;
+          if (mobile) figure.append(label, image);
+          else figure.append(image, label);
+          main.append(figure);
+        }
+        main.scrollLeft = 0;
+        window.scrollTo(0, 0);
+        nav.querySelector("[aria-current]").scrollIntoView({ inline: "nearest", block: "nearest" });
+      }
+      window.addEventListener("hashchange", show);
+      show();
+    </script>
+  </body>
+</html>

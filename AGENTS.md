@@ -440,3 +440,8 @@ Current backend/product decisions:
   be fixed together for desktop and mobile touch. Extend the approved editorial
   controls to the dashboard and content lists, prioritize writing and visibility,
   preserve list context, and keep the public galaxy and submission sequence.
+
+- On 2026-12-12 the owner requested a Codex-inspired sidebar, a dashboard
+  that visualizes data instead of listing entries, and a more useful media
+  library tailored to a personal memory archive. Review the new visual
+  direction before implementing the broad admin redesign.
