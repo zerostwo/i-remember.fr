@@ -1,29 +1,21 @@
 import { randomUuid } from "./random-id.js";
 import { EditorialLayout, ToolbarTarget } from "./EditorialLayout.jsx";
-import { DashboardView, MemoryView } from "./MemoryLibrary.jsx";
+import { DashboardView, dashboardDate } from "./Dashboard.jsx";
+import { AdminSidebar, Palette } from "./AdminNavigation.jsx";
+import { mergeV1Dashboard } from "./v1-dashboard.js";
+import { useMemoryPins } from "./memory-filters.js";
 import { isAudioFile } from "../../../packages/config/src/media-limits.js";
 import { uploadRequest } from "../../../packages/content/src/upload-request.js";
 import { uploadVideoFile } from "../../../packages/content/src/video-upload.js";
 import { isLivePhotoFile } from "../../../packages/content/src/live-photo-upload.js";
-import { MemoryEditor } from "./MemoryEditor.jsx";
-import { MediaLibrary, PagesWorkspace, LeaveDraftDialog } from "./workspace.jsx";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { LeaveDraftDialog } from "./WorkspaceDialog.jsx";
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   ArrowUp, ArrowDown, GripVertical,
   Download,
   ExternalLink,
-  FileText,
-  LayoutDashboard,
-  Menu as MenuIcon,
-  NotebookTabs,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Paperclip,
-  Plus,
-  Search,
-  Settings,
+  Files, Images, LayoutDashboard, ListTree, NotebookText, PanelLeft, Plus, Settings2,
   Trash2,
-  X,
 } from "lucide-react";
 import {
   Badge,
@@ -63,75 +55,24 @@ import {
 import { syncV1Memory } from "./v1-memory.js";
 import { collectPages } from "./pagination.js";
 
+// Keep authoring, playback and Markdown rendering out of the dashboard bundle.
+const MemoryView = lazy(() => import("./MemoryLibrary.jsx").then(m => ({ default: m.MemoryView })));
+const MemoryEditor = lazy(() => import("./MemoryEditor.jsx").then(m => ({ default: m.MemoryEditor })));
+const PagesWorkspace = lazy(() => import("./workspace.jsx").then(m => ({ default: m.PagesWorkspace })));
+const MediaLibrary = lazy(() => import("./MediaWorkspace.jsx").then(m => ({ default: m.MediaLibrary })));
+
 const routes = [
-  {
-    id: "dashboard",
-    label: "Dashboard",
-    title: "Dashboard",
-    description: "A clear view of your memories and site health.",
-    group: "Workspace",
-    icon: LayoutDashboard,
-  },
-  {
-    id: "memory",
-    label: "Memories",
-    title: "Memories",
-    description: "Write, review, and publish every memory in one place.",
-    group: "Workspace",
-    icon: NotebookTabs,
-  },
-  {
-    id: "memory-editor",
-    label: "Memory editor",
-    title: "New memory",
-    description: "Unsaved · publishes immediately",
-    group: "Workspace",
-    icon: NotebookTabs,
-    hidden: true,
-  },
-  {
-    id: "pages",
-    label: "Pages",
-    title: "Pages",
-    description: "Markdown pages that can appear in public navigation.",
-    group: "Workspace",
-    icon: FileText,
-  },
-  { id: "page-editor", label: "Page editor", title: "Page editor", description: "Write and publish a page.", group: "Workspace", icon: FileText, hidden: true },
-  {
-    id: "attachments",
-    label: "Attachments",
-    title: "Attachments",
-    description: "Photos, sound and video, with their stories.",
-    group: "Workspace",
-    icon: Paperclip,
-  },
-  {
-    id: "menus",
-    label: "Navigation",
-    title: "Navigation",
-    description: "Manage the public site’s lower-right navigation.",
-    group: "Workspace",
-    icon: MenuIcon,
-  },
-  {
-    id: "settings",
-    label: "Settings",
-    title: "Settings",
-    description: "Your site, account, and backups.",
-    group: "System",
-    icon: Settings,
-  },
+  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { id: "memory", label: "Memories", icon: NotebookText },
+  { id: "memory-editor", hidden: true },
+  { id: "pages", label: "Pages", icon: Files },
+  { id: "page-editor", hidden: true },
+  { id: "attachments", label: "Media library", icon: Images },
+  { id: "menus", label: "Navigation", icon: ListTree },
+  { id: "settings", label: "Settings", icon: Settings2 },
 ];
 
 const routeMap = new Map(routes.map((route) => [route.id, route]));
-const groupedRoutes = routes.reduce((groups, route) => {
-  if (route.hidden) return groups;
-  if (!groups.has(route.group)) groups.set(route.group, []);
-  groups.get(route.group).push(route);
-  return groups;
-}, new Map());
-
 const menuTypes = [
   "PAGE",
   "MEMORY",
@@ -331,14 +272,18 @@ async function v1Bootstrap({ full = false } = {}) {
   const language = encodeURIComponent(settings.defaultLanguage || "en");
   const [dashboard, memoryResult, pages, menu, account, assetResult] = await Promise.all([
     v1Api("/api/v1/dashboard"),
-    full ? collectPages(v1Api, "/api/v1/memories?status=all&visibility=all") : v1Api("/api/v1/memories?status=all&visibility=all&summary=true&limit=5", { envelope: true }),
+    full
+      ? collectPages(v1Api, "/api/v1/memories?status=all&visibility=all")
+      : v1Api(
+          "/api/v1/memories?status=all&visibility=all&summary=true&sort=updated_desc&active=true&limit=4",
+          { envelope: true },
+        ),
     collectPages(v1Api, `/api/v1/pages?language=${language}&summary=${!full}`),
     v1Api(`/api/v1/menu-items?language=${language}`),
     v1Api("/api/v1/auth/account"),
-    full ? collectPages(v1Api, "/api/v1/assets") : v1Api("/api/v1/assets?limit=1", { envelope: true }),
+    full ? collectPages(v1Api, "/api/v1/assets") : [],
   ]);
-  const memories = full ? memoryResult : memoryResult.data;
-  const assets = full ? assetResult : assetResult.data;
+  const memories = (full ? memoryResult : memoryResult.data).map(v1MemoryAdmin);
   const payload = {
     language: settings.defaultLanguage || "en",
     counts: {
@@ -350,15 +295,16 @@ async function v1Bootstrap({ full = false } = {}) {
       users: dashboard.totalUsers,
       pages: pages.length,
       menuItems: menu.length,
-      attachments: full ? assets.length : assetResult.pagination.total,
+      attachments: full ? assetResult.length : dashboard.archive?.media.total,
     },
-    memories: memories.map(v1MemoryAdmin),
+    ...(!full && { archive: dashboard.archive, recent: memories }),
+    memories,
     pages: pages.map(v1PageAdmin),
     menu: menu.map(v1MenuAdmin),
     attachments: [],
     settings: settingsFromV1(settings, account),
   };
-  return { ...mergeV1Assets(payload, assets), counts: payload.counts };
+  return { ...mergeV1Assets(payload, assetResult), counts: payload.counts };
 }
 
 function dataUrlBase64(value = "") {
@@ -580,6 +526,7 @@ function useDialogFocusTrap(open, containerRef, initialFocusRef, onClose) {
     });
     const handleKeyDown = (event) => {
       if (event.key === "Escape") {
+        if (document.querySelector('[role="menu"]')) return;
         event.preventDefault();
         closeRef.current?.();
         return;
@@ -627,9 +574,15 @@ export function AdminApp() {
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [memoryPins, toggleMemoryPin] = useMemoryPins();
+  const mediaContext = useRef(window.history.state?.mediaList || null);
+  const [archiveRevision, setArchiveRevision] = useState(0);
+  const invalidateArchive = () => setArchiveRevision((value) => value + 1);
   const listContext = useRef(window.history.state?.memoryList || null);
   const [selectedMemoryId, setSelectedMemoryId] = useState(memoryIdFromLocation);
-  const [selectedPageSlug, setSelectedPageSlug] = useState(() => new URLSearchParams(window.location.search).get("slug") || "");
+  const [selectedPageSlug, setSelectedPageSlug] = useState(
+    () => new URLSearchParams(window.location.search).get("slug") || "",
+  );
   const [selectedMenuId, setSelectedMenuId] = useState(null);
   const [newMenuItem, setNewMenuItem] = useState(null);
   const [settingsTab, setSettingsTab] = useState("site");
@@ -653,8 +606,16 @@ export function AdminApp() {
   const dirtyRef = useRef(false);
   const actionRef = useRef(false);
   const uploadRef = useRef(false);
-  const reportUpload = useCallback(value => { uploadRef.current = value; }, []);
+  const reportUpload = useCallback((value) => {
+    uploadRef.current = value;
+  }, []);
   const locationRef = useRef(window.location.href);
+  const originState = useRef(window.history.state);
+  useEffect(() => {
+    // popstate runs after the browser has changed entries. Keep the editor's
+    // return path if the owner chooses to stay and finish an unsaved change.
+    originState.current = window.history.state;
+  }, [route, newDraftVersion]);
   const reportDirty = useCallback((dirty) => {
     dirtyRef.current = dirty;
     setEditorDirty(dirty);
@@ -689,7 +650,7 @@ export function AdminApp() {
     Promise.all([
       api("/api/v1/auth/status").catch(() => ({ needsSetup: false })),
       adminToken()
-        ? v1Api("/api/v1/dashboard")
+        ? v1Api("/api/v1/auth/account")
             .then(() => true)
             .catch(() => false)
         : false,
@@ -724,8 +685,13 @@ export function AdminApp() {
       if (selectedId) {
         // Direct links and browser history can point outside the cached list.
         const record = await v1Api(`/api/v1/memories/${encodeURIComponent(selectedId)}`);
-        payload.memories = [...payload.memories.filter(item => item.id !== record.id), v1MemoryAdmin(record)];
-        const ownerPage = payload.pages.find(page => page.linkedMemoryId === record.id || page.slug === record.metadata?.pageSlug);
+        payload.memories = [
+          ...payload.memories.filter((item) => item.id !== record.id),
+          v1MemoryAdmin(record),
+        ];
+        const ownerPage = payload.pages.find(
+          (page) => page.linkedMemoryId === record.id || page.slug === record.metadata?.pageSlug,
+        );
         if (ownerPage) {
           selectedSlug = ownerPage.slug;
           replacement = `/admin/pages/editor?slug=${encodeURIComponent(selectedSlug)}`;
@@ -737,8 +703,12 @@ export function AdminApp() {
         selectedId = record.id;
       }
       if (selectedSlug) {
-        const page = v1PageAdmin(await v1Api(`/api/v1/pages/${encodeURIComponent(selectedSlug)}?language=${encodeURIComponent(payload.settings.defaultLanguage)}`));
-        payload.pages = [...payload.pages.filter(item => item.id !== page.id), page];
+        const page = v1PageAdmin(
+          await v1Api(
+            `/api/v1/pages/${encodeURIComponent(selectedSlug)}?language=${encodeURIComponent(payload.settings.defaultLanguage)}`,
+          ),
+        );
+        payload.pages = [...payload.pages.filter((item) => item.id !== page.id), page];
       }
       if (window.location.href !== target.href) return false;
       if (replacement) {
@@ -764,17 +734,31 @@ export function AdminApp() {
   useEffect(() => {
     const handleLocation = async () => {
       const targetUrl = window.location.href;
-      if (!canLeaveEditor(() => { window.history.pushState({}, "", targetUrl); handleLocation(); })) {
-        window.history.pushState({}, "", locationRef.current);
+      const targetState = window.history.state;
+      setMobileNavOpen(false);
+      setSpotlightOpen(false);
+      if (
+        !canLeaveEditor(() => {
+          window.history.pushState(targetState, "", targetUrl);
+          handleLocation();
+        })
+      ) {
+        window.history.pushState(originState.current, "", locationRef.current);
         return;
       }
       const targetRoute = routeFromLocation();
-      if (targetRoute === "page-editor" || (targetRoute === "memory-editor" && memoryIdFromLocation())) {
+      if (
+        targetRoute === "page-editor" ||
+        (targetRoute === "memory-editor" && memoryIdFromLocation())
+      ) {
         if (!(await refreshData())) {
-          if (window.location.href === targetUrl) window.history.replaceState({}, "", locationRef.current);
+          if (window.location.href === targetUrl)
+            window.history.replaceState(originState.current, "", locationRef.current);
           return;
         }
       }
+      if (targetState?.memoryList) listContext.current = targetState.memoryList;
+      if (targetState?.mediaList) mediaContext.current = targetState.mediaList;
       setNewMemoryAttachment(null);
       reportDirty(false);
       setNewDraftVersion((value) => value + 1);
@@ -797,11 +781,17 @@ export function AdminApp() {
   }, [authenticated, refreshData]);
 
   useEffect(() => {
+    if (!authenticated) return;
     const handleShortcut = (event) => {
+      if (
+        document.querySelector(
+          '[role="dialog"]:not(.admin-mobile-sheet):not(.palette),[role="alertdialog"],[role="menu"]',
+        )
+      )
+        return;
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        searchTriggerRef.current = document.activeElement;
-        setSpotlightOpen(true);
+        if (!spotlightOpen) openSpotlight();
       }
       if (event.key === "Escape") {
         setSpotlightOpen(false);
@@ -809,31 +799,84 @@ export function AdminApp() {
       }
     };
     window.addEventListener("keydown", handleShortcut);
-    return () => window.removeEventListener("keydown", handleShortcut);
-  }, []);
+    const desktop = window.matchMedia("(min-width: 900px)");
+    const closeDrawer = () => setMobileNavOpen(false);
+    desktop.addEventListener("change", closeDrawer);
+    return () => {
+      window.removeEventListener("keydown", handleShortcut);
+      desktop.removeEventListener("change", closeDrawer);
+    };
+  }, [authenticated, spotlightOpen, mobileNavOpen]);
+
+  useEffect(() => {
+    if (!authenticated || !archiveRevision) return;
+    // Coalesce bursts of uploads and autosaves. Refresh only aggregates and
+    // thumbnails, without replacing the live editor or its draft.
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const [dashboard, recent] = await Promise.all([
+          v1Api("/api/v1/dashboard", { signal: controller.signal }),
+          fetchRows({ active: true, sort: "updated_desc", limit: 4 }, controller.signal),
+        ]);
+        if (!controller.signal.aborted) {
+          setData(
+            (current) =>
+              current && mergeV1Dashboard({ ...current, recent: recent.rows }, dashboard),
+          );
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) setError("Could not refresh the archive. " + err.message);
+      }
+    }, 180);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [authenticated, archiveRevision]);
+
+  useEffect(() => {
+    if (!authenticated || route !== "dashboard") return;
+    const onFocus = () => setArchiveRevision((value) => value + 1);
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [authenticated, route]);
 
   useEffect(() => {
     // A new admin screen starts below its own top bar, not at the old page's scroll offset.
-    if (route === "memory-editor" && new URLSearchParams(window.location.search).get("section") === "settings") return;
+    if (
+      route === "memory-editor" &&
+      new URLSearchParams(window.location.search).get("section") === "settings"
+    )
+      return;
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   }, [route, newDraftVersion]);
 
-  function navigate(nextRoute, nextSettingsTab = "site") {
-    if (nextRoute === route && (nextRoute !== "settings" || nextSettingsTab === settingsTab)) {
+  function navigate(nextRoute, nextSettingsTab = "site", query) {
+    if (
+      query === undefined &&
+      nextRoute === route &&
+      (nextRoute !== "settings" || nextSettingsTab === settingsTab)
+    ) {
       setMobileNavOpen(false);
       return;
     }
-    if (!canLeaveEditor(() => navigate(nextRoute, nextSettingsTab))) return;
+    if (!canLeaveEditor(() => navigate(nextRoute, nextSettingsTab, query))) return;
     reportDirty(false);
 
-    setNewDraftVersion(value => value + 1);
+    setNewDraftVersion((value) => value + 1);
     const target = routeMap.has(nextRoute) ? nextRoute : "dashboard";
     if (target !== "menus") setNewMenuItem(null);
-    const list = target === "memory" && listContext.current;
+    const context =
+      target === "memory" ? listContext : target === "attachments" ? mediaContext : null;
+    if (context && query !== undefined)
+      context.current = { path: pathForRoute(target) + query, state: { route: target } };
+    const list = context?.current;
     const targetPath = list?.path || pathForRoute(target);
-    if (window.location.pathname !== targetPath) {
+    if (window.location.pathname + window.location.search !== targetPath) {
       window.history.pushState(list?.state || { route: target }, "", targetPath);
     }
+    if (target === "dashboard") invalidateArchive();
     locationRef.current = window.location.href;
     setRoute(target);
     if (target === "settings") setSettingsTab(nextSettingsTab);
@@ -873,7 +916,10 @@ export function AdminApp() {
   }
 
   function openSpotlight(trigger) {
-    searchTriggerRef.current = trigger || document.activeElement;
+    searchTriggerRef.current = mobileNavOpen
+      ? document.querySelector(".admin-mobile-menu")
+      : trigger || document.activeElement;
+    setMobileNavOpen(false);
     setSpotlightOpen(true);
   }
 
@@ -922,7 +968,9 @@ export function AdminApp() {
     if (!canLeaveEditor(handleLogout)) return;
     reportDirty(false);
     adminToken("");
-    listContext.current = null;
+    listContext.current = mediaContext.current = null;
+    setMobileNavOpen(false);
+    setArchiveRevision(0);
     setAuthenticated(false);
     setData(null);
     window.history.replaceState({ route: "dashboard" }, "", "/admin");
@@ -952,7 +1000,27 @@ export function AdminApp() {
         reportDirty(false);
         return result;
       });
-    } finally { actionRef.current = false; setSavingOther(false); }
+    } finally {
+      actionRef.current = false;
+      setSavingOther(false);
+    }
+  }
+
+  async function saveMemoryDate(memory, memoryDate) {
+    const saved = await v1Api("/api/v1/memories/" + encodeURIComponent(memory.id), {
+      method: "PATCH",
+      body: JSON.stringify({ memoryDate: memoryDate || null, expectedUpdatedAt: memory.updatedAt }),
+    });
+    invalidateArchive();
+    return v1MemoryAdmin(saved);
+  }
+
+  function editorOrigin(routeName) {
+    return {
+      route: routeName,
+      memoryList: listContext.current,
+      mediaList: route === "attachments" ? mediaContext.current : undefined,
+    };
   }
 
   async function saveMemory(previous, payload) {
@@ -960,13 +1028,15 @@ export function AdminApp() {
     actionRef.current = true;
     setSavingMemory(true);
     try {
-      const saved = v1MemoryAdmin(await syncV1Memory(v1Api, {
-        ...payload,
-        publicId: previous?.publicId,
-        expectedUpdatedAt: previous?.updatedAt,
-        defaultLanguage: data.settings.defaultLanguage,
-      }));
-      setData(current => {
+      const saved = v1MemoryAdmin(
+        await syncV1Memory(v1Api, {
+          ...payload,
+          publicId: previous?.publicId,
+          expectedUpdatedAt: previous?.updatedAt,
+          defaultLanguage: data.settings.defaultLanguage,
+        }),
+      );
+      setData((current) => {
         const counts = { ...current.counts };
         if (!previous) counts.totalMemory++;
         if (previous?.status !== saved.status) {
@@ -974,13 +1044,22 @@ export function AdminApp() {
           counts[`${saved.status}Memory`]++;
         }
         return {
-          ...current, counts,
-          memories: [saved, ...current.memories.filter(item => item.id !== saved.id && item.id !== previous?.id)],
+          ...current,
+          counts,
+          memories: [
+            saved,
+            ...current.memories.filter((item) => item.id !== saved.id && item.id !== previous?.id),
+          ],
         };
       });
+      invalidateArchive();
       if (previous?.id !== saved.id) {
         setSelectedMemoryId(saved.id);
-        window.history.replaceState({ route: "memory-editor", memoryList: listContext.current }, "", `/admin/memory/editor?id=${encodeURIComponent(saved.id)}`);
+        window.history.replaceState(
+          { ...window.history.state, route: "memory-editor" },
+          "",
+          `/admin/memory/editor?id=${encodeURIComponent(saved.id)}`,
+        );
         locationRef.current = window.location.href;
       }
       return saved;
@@ -1000,33 +1079,53 @@ export function AdminApp() {
     setNewDraftVersion((value) => value + 1);
     reportDirty(false);
     setSelectedMemoryId(null);
-    window.history.pushState({ route: "memory-editor", memoryList: listContext.current }, "", "/admin/memory/editor?new=1");
+    window.history.pushState(editorOrigin("memory-editor"), "", "/admin/memory/editor?new=1");
     locationRef.current = window.location.href;
     setRoute("memory-editor");
   }
 
   async function editMemory(id, section = "content") {
-    const memory = data?.memories.find(item => item.id === id);
-    const ownerPage = data?.pages.find(page => page.linkedMemoryId === id || page.slug === memory?.metadata?.pageSlug);
-    if (ownerPage) { editPage(ownerPage.slug); return; }
+    setMobileNavOpen(false);
+    setNotice("");
+    const memory = data?.memories.find((item) => item.id === id);
+    const ownerPage = data?.pages.find(
+      (page) => page.linkedMemoryId === id || page.slug === memory?.metadata?.pageSlug,
+    );
+    if (ownerPage) {
+      editPage(ownerPage.slug);
+      return;
+    }
     if (!canLeaveEditor(() => editMemory(id, section))) return;
     if (actionRef.current) return;
     actionRef.current = true;
     setError("");
     try {
       const record = v1MemoryAdmin(await v1Api(`/api/v1/memories/${encodeURIComponent(id)}`));
-      setData(current => ({ ...current, memories: [...current.memories.filter(item => item.id !== record.id), record] }));
-      const page = data.pages.find(item => item.linkedMemoryId === record.id || item.slug === record.metadata?.pageSlug);
-      if (page) { actionRef.current = false; editPage(page.slug); return; }
+      setData((current) => ({
+        ...current,
+        memories: [...current.memories.filter((item) => item.id !== record.id), record],
+      }));
+      const page = data.pages.find(
+        (item) => item.linkedMemoryId === record.id || item.slug === record.metadata?.pageSlug,
+      );
+      if (page) {
+        actionRef.current = false;
+        editPage(page.slug);
+        return;
+      }
       id = record.id;
-    } catch (err) { setError(err.message); return; }
-    finally { actionRef.current = false; }
+    } catch (err) {
+      setError(err.message);
+      return;
+    } finally {
+      actionRef.current = false;
+    }
     reportDirty(false);
     setNewDraftVersion((value) => value + 1);
     setSelectedMemoryId(id);
     setNewMemoryAttachment(null);
     window.history.pushState(
-      { route: "memory-editor", memoryList: listContext.current },
+      editorOrigin("memory-editor"),
       "",
       `/admin/memory/editor?id=${encodeURIComponent(id)}&section=${encodeURIComponent(section)}`,
     );
@@ -1035,11 +1134,26 @@ export function AdminApp() {
   }
 
   async function uploadEditorFile(file, signal, onProgress = () => {}) {
-    if (isLivePhotoFile(file) || isAudioFile(file) || /^video\//.test(file.type) || /\.(mp4|mov|webm|m4v)$/i.test(file.name)) {
-      const asset = (await uploadVideoFile(file, { signal, onProgress, headers: { Authorization: `Bearer ${adminToken()}` } })).attachment;
-      const saved = await v1Api("/api/v1/assets/register", { method: "POST", body: JSON.stringify({ ...asset, metadata: { ...asset.metadata, filename: file.name } }) });
+    if (
+      isLivePhotoFile(file) ||
+      isAudioFile(file) ||
+      /^video\//.test(file.type) ||
+      /\.(mp4|mov|webm|m4v)$/i.test(file.name)
+    ) {
+      const asset = (
+        await uploadVideoFile(file, {
+          signal,
+          onProgress,
+          headers: { Authorization: `Bearer ${adminToken()}` },
+        })
+      ).attachment;
+      const saved = await v1Api("/api/v1/assets/register", {
+        method: "POST",
+        body: JSON.stringify({ ...asset, metadata: { ...asset.metadata, filename: file.name } }),
+      });
       const { id, ...attachment } = saved;
-      setData(current => mergeV1Assets(current, [saved]));
+      setData((current) => mergeV1Assets(current, [saved]));
+      invalidateArchive();
       return { ...attachment, mediaId: id };
     }
     onProgress({ phase: "uploading", percent: 0 });
@@ -1048,16 +1162,29 @@ export function AdminApp() {
       body: JSON.stringify(v1AssetUploadPayload(file, contentBase64)),
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${adminToken()}` },
       signal,
-      onProgress: (fraction) => onProgress({ phase: "uploading", percent: Math.floor(fraction * 100) }),
+      onProgress: (fraction) =>
+        onProgress({ phase: "uploading", percent: Math.floor(fraction * 100) }),
       onUploaded: () => onProgress({ phase: "processing", percent: null }),
     });
-    setData(current => mergeV1Assets(current, [payload.data]));
+    setData((current) => mergeV1Assets(current, [payload.data]));
+    invalidateArchive();
     const { id, ...attachment } = payload.data;
-    return { ...attachment, mediaId: id, metadata: { ...attachment.metadata, filename: file.name || attachment.metadata?.filename } };
+    return {
+      ...attachment,
+      mediaId: id,
+      metadata: { ...attachment.metadata, filename: file.name || attachment.metadata?.filename },
+    };
   }
 
-  const queryMedia = useCallback((params, signal) => v1Api(`/api/v1/assets?${new URLSearchParams({ limit: "40", ...params })}`, { envelope: true, signal }), []);
-  const loadMedia = useCallback(id => v1Api(`/api/v1/media/${encodeURIComponent(id)}`), []);
+  const queryMedia = useCallback(
+    (params, signal) =>
+      v1Api(`/api/v1/assets?${new URLSearchParams({ limit: "40", ...params })}`, {
+        envelope: true,
+        signal,
+      }),
+    [],
+  );
+  const loadMedia = useCallback((id) => v1Api(`/api/v1/media/${encodeURIComponent(id)}`), []);
   async function deleteMedia(id) {
     await v1Api(`/api/v1/media/${encodeURIComponent(id)}`, { method: "DELETE" });
     await refreshData();
@@ -1074,15 +1201,29 @@ export function AdminApp() {
     setSavingPage(true);
     try {
       const saved = await syncV1Page(v1Api, {
-        ...payload, originalSlug: previous?.slug, expectedUpdatedAt: previous?.updatedAt,
+        ...payload,
+        originalSlug: previous?.slug,
+        expectedUpdatedAt: previous?.updatedAt,
       });
-      setData(current => ({ ...current, pages: [v1PageAdmin(saved), ...current.pages.filter(item => item.id !== saved.id)] }));
+      setData((current) => ({
+        ...current,
+        pages: [v1PageAdmin(saved), ...current.pages.filter((item) => item.id !== saved.id)],
+      }));
       setSelectedPageSlug(saved.slug);
-      window.history.replaceState({}, "", `/admin/pages/editor?slug=${encodeURIComponent(saved.slug)}`);
+      invalidateArchive();
+      window.history.replaceState(
+        window.history.state,
+        "",
+        `/admin/pages/editor?slug=${encodeURIComponent(saved.slug)}`,
+      );
       locationRef.current = window.location.href;
       // Refresh related lists only for changes that can affect them.
-      if (payload.navigationVisible !== undefined || previous?.status === "PUBLISHED" ||
-          saved.status === "PUBLISHED" || (previous && (previous.slug !== saved.slug || previous.title !== saved.title))) {
+      if (
+        payload.navigationVisible !== undefined ||
+        previous?.status === "PUBLISHED" ||
+        saved.status === "PUBLISHED" ||
+        (previous && (previous.slug !== saved.slug || previous.title !== saved.title))
+      ) {
         await refreshData();
       }
       return saved;
@@ -1098,22 +1239,39 @@ export function AdminApp() {
     actionRef.current = true;
     try {
       if (slug) {
-        const page = v1PageAdmin(await v1Api(`/api/v1/pages/${encodeURIComponent(slug)}?language=${encodeURIComponent(data.settings.defaultLanguage)}`));
-        setData(current => ({ ...current, pages: [...current.pages.filter(item => item.id !== page.id), page] }));
+        const page = v1PageAdmin(
+          await v1Api(
+            `/api/v1/pages/${encodeURIComponent(slug)}?language=${encodeURIComponent(data.settings.defaultLanguage)}`,
+          ),
+        );
+        setData((current) => ({
+          ...current,
+          pages: [...current.pages.filter((item) => item.id !== page.id), page],
+        }));
       }
-    } catch (error) { setError(error.message); return; }
-    finally { actionRef.current = false; }
+    } catch (error) {
+      setError(error.message);
+      return;
+    } finally {
+      actionRef.current = false;
+    }
     reportDirty(false);
     setNotice("");
     setError("");
-    setNewDraftVersion(value => value + 1);
+    setNewDraftVersion((value) => value + 1);
     setSelectedPageSlug(slug);
-    window.history.pushState({}, "", `/admin/pages/editor${slug ? `?slug=${encodeURIComponent(slug)}` : "?new=1"}`);
+    window.history.pushState(
+      editorOrigin("page-editor"),
+      "",
+      `/admin/pages/editor${slug ? `?slug=${encodeURIComponent(slug)}` : "?new=1"}`,
+    );
     locationRef.current = window.location.href;
     setRoute("page-editor");
   }
 
-  function createPage() { editPage(); }
+  function createPage() {
+    editPage();
+  }
 
   function openMenu(id) {
     if (!canLeaveEditor(() => openMenu(id))) return;
@@ -1126,7 +1284,8 @@ export function AdminApp() {
     if (dirtyRef.current || newMenuItem) return;
     await runEditorAction("Order saved", async () => {
       await v1Api("/api/v1/menu-items/reorder?language=" + encodeURIComponent(data.language), {
-        method: "POST", body: JSON.stringify({ previous: data.menu.map(link => link.id), next }),
+        method: "POST",
+        body: JSON.stringify({ previous: data.menu.map((link) => link.id), next }),
       });
       await refreshData();
     });
@@ -1158,7 +1317,11 @@ export function AdminApp() {
   }
 
   async function deleteMenuItem(id) {
-    if (actionRef.current || !window.confirm("Delete this navigation item and its unsaved edits? The destination is kept.")) return;
+    if (
+      actionRef.current ||
+      !window.confirm("Delete this navigation item and its unsaved edits? The destination is kept.")
+    )
+      return;
     const item = data?.menu?.find((candidate) => candidate.id === id);
     await runEditorAction("Link deleted", async () => {
       if (item) await deleteV1MenuItem(v1Api, item);
@@ -1174,6 +1337,7 @@ export function AdminApp() {
       setData((current) =>
         current ? { ...current, settings: { ...current.settings, ...settings } } : current,
       );
+      invalidateArchive();
       return settings;
     });
   }
@@ -1272,9 +1436,29 @@ export function AdminApp() {
     });
   }
 
-  const currentRoute = routeMap.get(route) || routeMap.get("dashboard");
-  const hasCustomToolbar = ["memory-editor", "page-editor", "attachments", "menus", "settings"].includes(route);
-  const activeRoute = route === "memory-editor" ? "memory" : route === "page-editor" ? "pages" : route;
+  const hasCustomToolbar = route !== "dashboard";
+  const activeRoute =
+    route === "memory-editor" ? "memory" : route === "page-editor" ? "pages" : route;
+
+  const openList = (query) => navigate("memory", "site", query);
+  const openMedia = (query) => navigate("attachments", "site", query);
+  const nav = {
+    data,
+    routes,
+    route: activeRoute,
+    navigate,
+    openSearch: openSpotlight,
+    onLogout: handleLogout,
+    createMemory,
+    editMemory,
+    pins: memoryPins,
+    openList,
+  };
+  const drawerRef = useRef(null);
+  const paletteRef = useRef(null);
+  const searchInputRef = useRef(null);
+  useDialogFocusTrap(mobileNavOpen, drawerRef, drawerRef, () => setMobileNavOpen(false));
+  useDialogFocusTrap(spotlightOpen, paletteRef, searchInputRef, closeSpotlight);
 
   if (checkingSession) {
     return (
@@ -1292,16 +1476,14 @@ export function AdminApp() {
   }
 
   return (
-    <main className="i-remember-admin dark min-h-screen bg-background text-foreground admin-editorial">
+    <main
+      className={
+        "i-remember-admin dark min-h-screen bg-background text-foreground admin-editorial route-" +
+        route
+      }
+    >
       <div className={cn("admin-shell", sidebarCollapsed && "is-collapsed")}>
-        <AdminSidebar
-          route={activeRoute}
-          navigate={navigate}
-          collapsed={sidebarCollapsed}
-          toggleCollapsed={toggleSidebar}
-          openSearch={openSpotlight}
-          onLogout={handleLogout}
-        />
+        <AdminSidebar {...nav} collapsed={sidebarCollapsed} toggleCollapsed={toggleSidebar} />
         <section className="admin-main min-w-0">
           <header className="admin-topbar">
             <button
@@ -1310,103 +1492,147 @@ export function AdminApp() {
               type="button"
               onClick={() => setMobileNavOpen(true)}
             >
-              <MenuIcon />
+              <PanelLeft />
             </button>
             <div className="editorial-toolbar" ref={setToolbarTarget}>
-              {!hasCustomToolbar && <>
-                <h1 className="library-heading">{currentRoute.title}</h1>
-                <div className="editorial-actions"><TopBarAction route={route} createMemory={createMemory} createPage={createPage} /></div>
-              </>}
+              {!hasCustomToolbar && (
+                <>
+                  <div className="workspace-heading">
+                    <h1>Dashboard</h1>
+                    {data && <p>{dashboardDate(data.settings.timezone)}</p>}
+                  </div>
+                  <div className="editorial-actions">
+                    <Button onClick={() => createMemory()} aria-label="New memory">
+                      <Plus data-icon="inline-start" />
+                      <span>
+                        New<span className="desktop-label"> memory</span>
+                      </span>
+                    </Button>
+                  </div>
+                </>
+              )}
             </div>
           </header>
 
           <div className="admin-content">
             {error ? <StatusMessage variant="error" message={error} /> : null}
-            {notice && !(hasCustomToolbar && ["Changes saved", "Order saved", "Content exported"].includes(notice)) ? <StatusMessage message={notice} /> : null}
+            {notice &&
+            !(
+              hasCustomToolbar &&
+              ["Changes saved", "Order saved", "Content exported"].includes(notice)
+            ) ? (
+              <StatusMessage message={notice} />
+            ) : null}
             {loading && !data ? <LoadingState /> : null}
+            {error && !loading && !data && <Button onClick={refreshData}>Try again</Button>}
             {data ? (
-              <ToolbarTarget.Provider value={toolbarTarget}><AdminRoute
-                editorDirty={editorDirty}
-                notice={notice}
-                refreshData={refreshData}
-                reportDirty={reportDirty}
-                uploadEditorFile={uploadEditorFile}
-                savingMemory={savingMemory}
-                navigationPending={Boolean(pendingNavigation)}
-                onUploadingChange={reportUpload}
-                savingPage={savingPage}
-                savingOther={savingOther}
-                editPage={editPage}
-                newDraftVersion={newDraftVersion}
-                initialAttachment={newMemoryAttachment}
-                route={route}
-                data={data}
-                listContext={listContext}
-                locationRef={locationRef}
-                fetchRows={fetchRows}
-                openList={(query) => {
-                  listContext.current = {path: "/admin/memory" + query, state: {route:"memory"}};
-                  navigate("memory");
-                }}
-                openMenu={openMenu}
-                reorderMenu={reorderMenu}
-                selectedMemoryId={selectedMemoryId}
-                setSelectedMemoryId={setSelectedMemoryId}
-                selectedPageSlug={selectedPageSlug}
-                setSelectedPageSlug={setSelectedPageSlug}
-                newMenuItem={newMenuItem}
-                selectedMenuId={selectedMenuId}
-                setSelectedMenuId={selectMenu}
-                settingsTab={settingsTab}
-                setSettingsTab={selectSettingsTab}
-                createMemory={createMemory}
-                editMemory={editMemory}
-                saveMemory={saveMemory}
-                loadMedia={loadMedia}
-                queryMedia={queryMedia}
-                deleteMedia={deleteMedia}
-                scanMedia={scanMedia}
-                createPage={createPage}
-                savePage={savePage}
-                createMenuItem={createMenuItem}
-                saveMenuItem={saveMenuItem}
-                deleteMenuItem={deleteMenuItem}
-                saveSettings={saveSettings}
-                saveAccount={saveAccount}
-                setupTwoFactor={setupTwoFactor}
-                enableTwoFactor={enableTwoFactor}
-                disableTwoFactor={disableTwoFactor}
-                exportBackup={exportBackup}
-                navigate={navigate}
-              /></ToolbarTarget.Provider>
+              <Suspense fallback={<LoadingState />}>
+                <ToolbarTarget.Provider value={toolbarTarget}>
+                  <AdminRoute
+                    editorDirty={editorDirty}
+                    notice={notice}
+                    refreshData={refreshData}
+                    reportDirty={reportDirty}
+                    uploadEditorFile={uploadEditorFile}
+                    savingMemory={savingMemory}
+                    navigationPending={Boolean(pendingNavigation)}
+                    onUploadingChange={reportUpload}
+                    savingPage={savingPage}
+                    savingOther={savingOther}
+                    editPage={editPage}
+                    newDraftVersion={newDraftVersion}
+                    initialAttachment={newMemoryAttachment}
+                    route={route}
+                    data={data}
+                    listContext={listContext}
+                    locationRef={locationRef}
+                    fetchRows={fetchRows}
+                    openList={openList}
+                    openMedia={openMedia}
+                    mediaContext={mediaContext}
+                    fromMedia={Boolean(window.history.state?.mediaList)}
+                    memoryPins={memoryPins}
+                    toggleMemoryPin={toggleMemoryPin}
+                    saveMemoryDate={saveMemoryDate}
+                    openMenu={openMenu}
+                    reorderMenu={reorderMenu}
+                    selectedMemoryId={selectedMemoryId}
+                    setSelectedMemoryId={setSelectedMemoryId}
+                    selectedPageSlug={selectedPageSlug}
+                    setSelectedPageSlug={setSelectedPageSlug}
+                    newMenuItem={newMenuItem}
+                    selectedMenuId={selectedMenuId}
+                    setSelectedMenuId={selectMenu}
+                    settingsTab={settingsTab}
+                    setSettingsTab={selectSettingsTab}
+                    createMemory={createMemory}
+                    editMemory={editMemory}
+                    saveMemory={saveMemory}
+                    loadMedia={loadMedia}
+                    queryMedia={queryMedia}
+                    deleteMedia={deleteMedia}
+                    scanMedia={scanMedia}
+                    createPage={createPage}
+                    savePage={savePage}
+                    createMenuItem={createMenuItem}
+                    saveMenuItem={saveMenuItem}
+                    deleteMenuItem={deleteMenuItem}
+                    saveSettings={saveSettings}
+                    saveAccount={saveAccount}
+                    setupTwoFactor={setupTwoFactor}
+                    enableTwoFactor={enableTwoFactor}
+                    disableTwoFactor={disableTwoFactor}
+                    exportBackup={exportBackup}
+                    navigate={navigate}
+                  />
+                </ToolbarTarget.Provider>
+              </Suspense>
             ) : null}
           </div>
         </section>
       </div>
-      <LeaveDraftDialog open={Boolean(pendingNavigation)} onCancel={() => setPendingNavigation(null)} onDiscard={() => {
-        const action = pendingNavigation;
-        setPendingNavigation(null);
-        reportDirty(false);
-        action?.();
-      }} />
-      <MobileNavigationSheet
-        open={mobileNavOpen}
-        route={activeRoute}
-        navigate={navigate}
-        openSearch={openSpotlight}
-        close={() => setMobileNavOpen(false)}
-        onLogout={handleLogout}
+      <LeaveDraftDialog
+        open={Boolean(pendingNavigation)}
+        onCancel={() => setPendingNavigation(null)}
+        onDiscard={() => {
+          const action = pendingNavigation;
+          setPendingNavigation(null);
+          reportDirty(false);
+          action?.();
+        }}
       />
-      <Spotlight
-        open={spotlightOpen}
-        data={data}
-        close={closeSpotlight}
-        navigate={navigate}
-        createMemory={createMemory}
-        createPage={createPage}
-        editMemory={editMemory}
-        editPage={editPage}
-      />
+      {mobileNavOpen && (
+        <div
+          className="admin-mobile-overlay"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileNavOpen(false);
+          }}
+        >
+          <div
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation"
+            className="admin-mobile-sheet"
+            tabIndex={-1}
+          >
+            <AdminSidebar {...nav} mobile close={() => setMobileNavOpen(false)} />
+          </div>
+        </div>
+      )}
+      {spotlightOpen && (
+        <Palette
+          {...nav}
+          panelRef={paletteRef}
+          inputRef={searchInputRef}
+          close={closeSpotlight}
+          createPage={createPage}
+          editPage={editPage}
+          openMedia={openMedia}
+          fetchRows={fetchRows}
+          queryMedia={queryMedia}
+        />
+      )}
     </main>
   );
 }
@@ -1585,367 +1811,6 @@ function SetupScreen({ loading, onSetup }) {
   );
 }
 
-function TopBarAction({ route, createMemory, createPage }) {
-  if (route === "pages") {
-    return (
-      <Button onClick={createPage}>
-        <Plus data-icon="inline-start" />
-        New page
-      </Button>
-    );
-  }
-  return (
-    <Button onClick={() => createMemory()}>
-      <Plus data-icon="inline-start" />
-      New memory
-    </Button>
-  );
-}
-
-function AdminSidebar({ route, navigate, collapsed, toggleCollapsed, openSearch, onLogout }) {
-  return (
-    <aside className="admin-sidebar">
-      <div className="admin-sidebar-inner">
-        <button
-          className="admin-brand"
-          onClick={() => navigate("dashboard")}
-          type="button"
-          title="songqi.org"
-        >
-          <span className="admin-brand-name">{collapsed ? "S" : "songqi.org"}</span>
-          {!collapsed ? <span className="admin-brand-role">private admin</span> : null}
-        </button>
-        <button
-          className="admin-search-trigger"
-          onClick={(event) => openSearch(event.currentTarget)}
-          type="button"
-          aria-label="Search admin"
-          title={collapsed ? "Search" : undefined}
-        >
-          <Search />
-          {!collapsed ? (
-            <>
-              <span>Search</span>
-              <kbd>⌘K</kbd>
-            </>
-          ) : null}
-        </button>
-        <nav className="admin-nav" aria-label="Admin sections">
-          {[...groupedRoutes.entries()].map(([group, groupRoutes]) => (
-            <div key={group} className="admin-nav-group">
-              {!collapsed ? <p>{group}</p> : null}
-              {groupRoutes.map((item) => (
-                <NavButton
-                  key={item.id}
-                  item={item}
-                  active={route === item.id}
-                  collapsed={collapsed}
-                  onClick={() => navigate(item.id)}
-                />
-              ))}
-            </div>
-          ))}
-        </nav>
-        <div className="admin-sidebar-footer">
-          {!collapsed ? (
-            <a className="admin-site-link" href="/" target="_blank" rel="noreferrer">
-              View songqi.org <ExternalLink />
-            </a>
-          ) : null}
-          <button
-            className="admin-collapse"
-            onClick={toggleCollapsed}
-            type="button"
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={collapsed ? "Expand sidebar" : undefined}
-          >
-            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
-            {!collapsed ? <span>Collapse sidebar</span> : null}
-          </button>
-          <button
-            className="admin-owner"
-            onClick={onLogout}
-            type="button"
-            title={collapsed ? "Songqi Duan · Sign out" : "Sign out"}
-          >
-            <span className="admin-avatar">SD</span>
-            {!collapsed ? (
-              <>
-                <span className="admin-owner-copy">
-                  <strong>Songqi Duan</strong>
-                  <small>Owner</small>
-                </span>
-              </>
-            ) : null}
-          </button>
-        </div>
-      </div>
-    </aside>
-  );
-}
-
-function MobileNavigationSheet({ open, route, navigate, openSearch, close, onLogout }) {
-  const sheetRef = useRef(null);
-  const closeButtonRef = useRef(null);
-  useDialogFocusTrap(open, sheetRef, closeButtonRef, close);
-
-  if (!open) return null;
-  return (
-    <div
-      className="admin-mobile-overlay"
-      role="presentation"
-      onPointerDown={(event) => {
-        if (event.target === event.currentTarget) close();
-      }}
-    >
-      <aside
-        ref={sheetRef}
-        className="admin-mobile-sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="admin-mobile-navigation-title"
-        tabIndex={-1}
-      >
-        <h2 id="admin-mobile-navigation-title" className="sr-only">
-          Admin navigation
-        </h2>
-        <div className="admin-mobile-brand">
-          <div>
-            <strong>songqi.org</strong>
-            <span>private admin</span>
-          </div>
-          <button ref={closeButtonRef} type="button" onClick={close} aria-label="Close navigation">
-            <X />
-          </button>
-        </div>
-        <button
-          className="admin-mobile-search"
-          type="button"
-          onClick={(event) => {
-            close();
-            openSearch(event.currentTarget);
-          }}
-        >
-          <Search />
-          <span>Search anything</span>
-          <kbd>⌘K</kbd>
-        </button>
-        <nav className="admin-nav">
-          {[...groupedRoutes.entries()].map(([group, groupRoutes]) => (
-            <div key={group} className="admin-nav-group">
-              <p>{group === "Workspace" ? "Content" : group}</p>
-              {groupRoutes.map((item) => (
-                <NavButton
-                  key={item.id}
-                  item={item}
-                  active={route === item.id}
-                  onClick={() => navigate(item.id)}
-                />
-              ))}
-            </div>
-          ))}
-        </nav>
-        <button className="admin-owner" type="button" onClick={onLogout}>
-          <span className="admin-avatar">SD</span>
-          <span className="admin-owner-copy">
-            <strong>Songqi Duan</strong>
-            <small>Owner</small>
-          </span>
-          <span className="admin-signout">Sign out</span>
-        </button>
-      </aside>
-    </div>
-  );
-}
-
-function NavButton({ item, active, collapsed = false, onClick }) {
-  return (
-    <button
-      className={cn("admin-nav-button", active && "is-active")}
-      onClick={onClick}
-      type="button"
-      title={collapsed ? item.label : undefined}
-      aria-label={collapsed ? item.label : undefined}
-    >
-      <item.icon />
-      {!collapsed ? <span>{item.label}</span> : null}
-    </button>
-  );
-}
-
-function Spotlight({ open, data, close, navigate, createMemory, createPage, editMemory, editPage }) {
-  const dialogRef = useRef(null);
-  const inputRef = useRef(null);
-  const [query, setQuery] = useState("");
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const [looking, setLooking] = useState(false);
-  const [found, setFound] = useState([]), [searchError, setSearchError] = useState("");
-  useEffect(() => {
-    if (!open) return;
-    const controller = new AbortController();
-    setFound([]); setSearchError(""); setLooking(true);
-    const timer = setTimeout(() => {
-      v1Api(`/api/v1/memories?status=all&visibility=all&summary=true&limit=6&q=${encodeURIComponent(query.trim())}`, { signal: controller.signal })
-        .then(rows => { if (!controller.signal.aborted) setFound(rows.map(v1MemoryAdmin)); })
-        .catch(err => { if (!controller.signal.aborted) setSearchError(err.message); })
-        .finally(() => { if (!controller.signal.aborted) setLooking(false); });
-    }, 180);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [open, query]);
-  useDialogFocusTrap(open, dialogRef, inputRef, close);
-
-  const normalizedQuery = query.trim().toLowerCase();
-  const matches = (value) =>
-    !normalizedQuery ||
-    String(value || "")
-      .toLowerCase()
-      .includes(normalizedQuery);
-  const results = [
-    { group: "Quick actions", label: "New memory", meta: "N", action: createMemory },
-    { group: "Quick actions", label: "Create page", meta: "P", action: createPage },
-    ...found.filter(item => !normalizedQuery || item.source !== "page")
-      .slice(0, normalizedQuery ? 6 : 2)
-      .map((memory) => ({
-        group: "Memories",
-        label: memory.title || memory.excerpt,
-        meta: memory.createdAt
-          ? new Date(memory.createdAt).toLocaleDateString(undefined, {
-              month: "short",
-              day: "numeric",
-            })
-          : "",
-        action: () => editMemory(memory.id),
-      })),
-    ...(data?.pages || [])
-      .filter((page) => matches(`${page.title} ${page.slug}`))
-      .slice(0, normalizedQuery ? 4 : 0)
-      .map((page) => ({
-        group: "Pages",
-        label: page.title,
-        meta: page.slug,
-        action: () => editPage(page.slug),
-      })),
-    { group: "Navigation", label: "Open Settings", meta: "S", action: () => navigate("settings") },
-    {
-      group: "Navigation",
-      label: "View songqi.org",
-      meta: "↗",
-      action: () => window.open("/", "_blank", "noopener"),
-    },
-  ].filter((result) => ["Memories", "Pages"].includes(result.group) || matches(result.label));
-  const hits = results.filter(item => ["Memories", "Pages"].includes(item.group)).length;
-  const actions = results.length - hits;
-  const resultSummary = results.length
-    ? [hits && `${hits} content ${hits === 1 ? "match" : "matches"}`,
-       actions && `${actions} ${actions === 1 ? "action" : "actions"}`].filter(Boolean).join(" · ")
-    : "No matching memories, pages or actions";
-
-  useEffect(() => {
-    if (!open) return;
-    setQuery("");
-    setSelectedIndex(0);
-    window.setTimeout(() => inputRef.current?.focus(), 0);
-  }, [open]);
-
-  useEffect(() => {
-    setSelectedIndex(0);
-  }, [query]);
-
-  useEffect(() => {
-    if (open) dialogRef.current?.querySelector(".is-selected")?.scrollIntoView({ block: "nearest" });
-  }, [selectedIndex, open]);
-
-  if (!open) return null;
-
-  const runResult = (result) => {
-    if (!result) return;
-    close();
-    result.action();
-  };
-
-  return (
-    <div
-      className="admin-spotlight-scrim"
-      role="presentation"
-      onPointerDown={(event) => {
-        if (event.target === event.currentTarget) close();
-      }}
-    >
-      <section
-        ref={dialogRef}
-        className="admin-spotlight"
-        role="dialog"
-        aria-modal="true"
-        aria-label={searchError ? `Search admin content: ${searchError}` : "Search admin content"}
-        tabIndex={-1}
-        onKeyDown={(event) => {
-          if (event.key === "ArrowDown") {
-            event.preventDefault();
-            setSelectedIndex((index) => (index + 1) % Math.max(results.length, 1));
-          }
-          if (event.key === "ArrowUp") {
-            event.preventDefault();
-            setSelectedIndex(
-              (index) => (index - 1 + Math.max(results.length, 1)) % Math.max(results.length, 1),
-            );
-          }
-          if (event.key === "Enter") {
-            event.preventDefault();
-            runResult(results[selectedIndex]);
-          }
-          if (event.key === "Escape") {
-            event.preventDefault();
-            close();
-          }
-        }}
-      >
-        <div className="admin-spotlight-input">
-          <Search />
-          <input
-            ref={inputRef}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search memories, pages, or actions…"
-            aria-label="Search memories, pages, or actions"
-          />
-          <button type="button" onClick={close} aria-label="Close search">
-            <X aria-hidden="true" />
-          </button>
-        </div>
-        <p className="admin-spotlight-hint">
-          <span className="admin-keyboard-hint">Type to search · ↑↓ to move · ↵ to open</span>
-          <span className="admin-touch-hint">Search, then tap a result to open it.</span>
-        </p>
-        <div className="admin-spotlight-results">
-          {[...new Set(results.map((result) => result.group))].map((group) => (
-            <div className="admin-spotlight-group" key={group}>
-              <p>{group}</p>
-              {results.map((result, index) =>
-                result.group === group ? (
-                  <button
-                    key={`${group}-${index}-${result.label}`}
-                    className={selectedIndex === index ? "is-selected" : ""}
-                    type="button"
-                    onMouseEnter={() => setSelectedIndex(index)}
-                    onClick={() => runResult(result)}
-                  >
-                    <span>{result.label}</span>
-                    <small>{result.meta}</small>
-                  </button>
-                ) : null,
-              )}
-            </div>
-          ))}
-        </div>
-        <footer>
-          <span role="status">{searchError || (looking ? "Searching…" : resultSummary)}</span>
-          <span>Searches your admin content only</span>
-        </footer>
-      </section>
-    </div>
-  );
-}
-
 function StatusMessage({ message, variant = "success" }) {
   return (
     <div
@@ -1981,18 +1846,25 @@ function AdminRoute(props) {
     case "page-editor":
       return <PagesWorkspace key={`${props.route}-${props.newDraftVersion}`} {...props} />;
     case "attachments":
-      return <MediaLibrary
-        assets={props.data.attachments}
-        queryMedia={props.queryMedia}
-        onUpload={props.uploadEditorFile}
-        onUploadingChange={props.onUploadingChange}
-        onUseInMemory={props.createMemory}
-        loadMedia={props.loadMedia}
-        deleteMedia={props.deleteMedia}
-        scanMedia={props.scanMedia}
-        editMemory={props.editMemory}
-        editPage={props.editPage}
-      />;
+      return (
+        <MediaLibrary
+          key={props.newDraftVersion}
+          locationRef={props.locationRef}
+          mediaContext={props.mediaContext}
+          mediaSummary={props.data.archive?.media}
+          timezone={props.data.settings.timezone}
+          assets={props.data.attachments}
+          queryMedia={props.queryMedia}
+          onUpload={props.uploadEditorFile}
+          onUploadingChange={props.onUploadingChange}
+          onUseInMemory={props.createMemory}
+          loadMedia={props.loadMedia}
+          deleteMedia={props.deleteMedia}
+          scanMedia={props.scanMedia}
+          editMemory={props.editMemory}
+          editPage={props.editPage}
+        />
+      );
     case "menus":
       return <MenusView {...props} />;
     case "settings":
@@ -2080,12 +1952,10 @@ function MenusView({
   const [complete, setComplete] = useState(false);
   function revealDetails() {
     if (window.matchMedia("(max-width: 760px)").matches)
-      details.current?.scrollIntoView({ block: "start" });
+      requestAnimationFrame(() => details.current?.scrollIntoView({ block: "start" }));
   }
   return (
     <EditorialLayout
-      section="Navigation"
-      detail={selected?.label || (newMenuItem ? "New link" : "Footer links")}
       title="Navigation"
       description="Arrange the links in your site’s footer."
       status={
@@ -2155,7 +2025,7 @@ function MenusView({
             Add link
           </Button>
         </section>
-        <section ref={details} className="editorial-nav-detail">
+        <section ref={details} hidden={!selected} className="editorial-nav-detail">
           <button
             type="button"
             className="editorial-back-to-list"
@@ -2420,7 +2290,7 @@ function SettingsView({
   const updateAccount = (key, value) => { reportDirty(true); setAccountDraft((current) => ({ ...current, [key]: value })); };
 
   return (
-    <EditorialLayout section="Settings" detail={displayType(settingsTab)} title="Settings" description="Manage your site and owner account."
+    <EditorialLayout title="Settings" description="Manage your site and owner account."
       status={saving ? (settingsTab === "backup" ? "Exporting…" : "Saving…") : editorDirty ? "Edited" : ["Changes saved", "Content exported"].includes(notice) ? notice : ""}
       action={settingsTab === "backup" ? <Button disabled={saving} onClick={exportBackup}>Export content</Button> :
         ["site", "account"].includes(settingsTab) ? <Button form={`settings-${settingsTab}-form`} disabled={saving || !editorDirty} type="submit">Save changes</Button> : null}>

@@ -1,12 +1,403 @@
-.memory-editor .editorial-inspector select {
-  max-width: 55%;
-  min-height: 44px;
-  background: var(--background);
+.memory-crumb button,
+.memory-toolbar .editorial-status,
+.memory-mobile-status .editorial-status,
+.memory-mobile-status button,
+.mobile-inspector-toggle,
+.memory-expand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.memory-toolbar .editorial-status,
+.memory-mobile-status .editorial-status {
+  font-size: 14px;
+  color: var(--muted-foreground);
+}
+.memory-toolbar button[type="submit"] {
+  min-width: 114px;
+  font-weight: 500;
+}
+.memory-crumb button:hover,
+.memory-mobile-status button:hover,
+.memory-expand:hover {
+  color: var(--primary);
+}
+.memory-mobile-status,
+.mobile-inspector-toggle,
+.memory-crumb button > svg:nth-of-type(2) {
+  display: none;
+}
+.admin-editorial .memory-editor {
+  max-width: 1165px;
+  margin: auto;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 29.4%);
+  gap: clamp(30px, 5.5vw, 80px);
+}
+.memory-editor .editorial-document,
+.memory-editor .editorial-inspector,
+.route-memory-editor .editorial-error {
+  scroll-margin-top: 94px;
+}
+.admin-editorial .memory-editor .editorial-inspector {
+  display: block;
+  margin-top: 6px;
+  padding-left: clamp(20px, 2.2vw, 32px);
+  min-width: 0;
+}
+.admin-editorial .memory-editor .editorial-inspector h2:first-child {
+  font-size: 17px;
+  margin-bottom: 12px;
+}
+.memory-editor .inspector-row {
+  min-height: 55px;
+  color: var(--muted-foreground);
+}
+.memory-editor .inspector-row .archive-status {
   color: var(--foreground);
-  text-align: right;
-  cursor: pointer;
+  font-weight: 500;
 }
-.memory-editor .editorial-inspector {
-  scroll-margin-top: 80px;
+.memory-editor .inspector-field {
+  display: grid;
+  gap: 12px;
+  margin-top: 26px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 500;
 }
-.memory-editor .editorial-document > .admin-editor-media { margin-top: 20px; }
+.memory-editor .memory-select {
+  display: block;
+}
+.memory-editor .memory-select svg:first-child {
+  left: 14px;
+}
+.memory-editor .memory-date-field > div,
+.admin-editorial .memory-editor .memory-audience select {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+  min-height: 44px;
+  align-items: center;
+  padding: 0;
+  background: var(--card);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 400;
+}
+.admin-editorial .memory-editor .memory-audience select {
+  padding: 8px 40px 8px 43px;
+  text-align: left;
+}
+.memory-date-field button {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 44px;
+}
+.memory-date-field button:first-child {
+  flex: 1;
+  justify-content: flex-start;
+  padding-left: 14px;
+}
+.memory-date-field svg,
+.memory-editor .inspector-field p,
+.memory-editor .audience-help {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-weight: 400;
+}
+.memory-editor .editorial-advanced {
+  border-top: 1px solid var(--border);
+  margin-top: 27px;
+  margin-bottom: 9px;
+}
+.memory-editor .editorial-advanced summary {
+  min-height: 60px;
+  font-weight: 500;
+}
+.memory-editor .editorial-advanced summary::after {
+  display: none;
+}
+.memory-editor .editorial-advanced[open] summary svg {
+  transform: rotate(90deg);
+}
+.memory-editor .editorial-public-link {
+  margin-right: 16px;
+}
+.memory-editor .editorial-document .admin-writing-field {
+  gap: 0;
+  container-type: inline-size;
+}
+.memory-editor .admin-writing-header {
+  margin: 0 16px 0 0;
+  padding-right: 18px;
+}
+.memory-editor .admin-writing-header > div {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: #191a1c;
+}
+.memory-editor .admin-writing-header button[data-slot] {
+  border: 0;
+  min-height: 30px;
+  height: 30px;
+  width: 81px;
+  font-size: 14px;
+  padding: 0;
+}
+.memory-editor .admin-writing-header button[aria-pressed="true"] {
+  background: #393b3f;
+}
+.memory-editor .admin-writing-header button[aria-pressed="false"] {
+  color: var(--muted-foreground);
+}
+.memory-editor .admin-markdown-tools {
+  margin: 0;
+  min-width: 0;
+  flex-wrap: nowrap;
+  flex: 1;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  gap: 0;
+}
+.memory-editor .admin-markdown-tools button[data-slot] {
+  flex: none;
+  scroll-snap-align: start;
+  width: 42px;
+  color: #d4d5da;
+}
+.memory-editor .admin-markdown-tools button[data-slot] svg {
+  width: 18px;
+  height: 18px;
+}
+.memory-editor .memory-expand {
+  height: 40px;
+  width: 40px;
+  justify-content: center;
+  border-radius: 8px;
+  color: var(--muted-foreground);
+}
+.memory-editor .admin-writing-field > .preview-modes,
+.memory-editor .card-viewport {
+  margin: 0;
+}
+.memory-editor .card-viewport {
+  margin-top: 18px;
+}
+.memory-editor .admin-writing-footer {
+  display: none;
+}
+.admin-editorial .memory-editor textarea.editorial-title,
+.admin-editorial .memory-editor textarea.admin-writing-input {
+  display: block;
+  font-family: "Lora Variable", Georgia, serif;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+  outline-offset: 6px;
+  padding: 0;
+  color: var(--foreground);
+  resize: none;
+  field-sizing: content;
+  min-width: 0;
+  box-shadow: none;
+}
+.admin-editorial .memory-editor textarea.editorial-title {
+  margin: 42px 0 20px;
+  font-size: clamp(32px, 5.7cqi, 42px);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+.admin-editorial .memory-editor textarea.admin-writing-input {
+  margin: 0 0 28px;
+  min-height: 12em;
+  max-height: 65dvh;
+  font-size: 19px;
+  color: #d4d5da;
+  line-height: 1.8;
+}
+@container (max-width:554px) {
+  .memory-editor .admin-writing-header {
+    margin-right: 7px;
+    padding: 0;
+    border: 0;
+  }
+  .memory-editor .admin-writing-header button[data-slot] {
+    width: 72px;
+  }
+  .memory-editor .admin-markdown-tools button[data-slot] {
+    width: min(42px, 16.666%);
+  }
+  .memory-editor .admin-markdown-tools button[aria-label="Heading"] {
+    order: 1;
+  }
+  .memory-editor .admin-markdown-tools button[aria-label="Quote"] {
+    order: 2;
+  }
+  .memory-editor .admin-writing-field > .preview-modes button {
+    padding-inline: 8px;
+  }
+}
+@container (max-width: 400px) {
+  .memory-editor .admin-markdown-tools button[data-slot] {
+    width: 25%;
+  }
+}
+@container (max-width: 315px) {
+  .memory-editor .admin-markdown-tools button[data-slot] {
+    width: 33.333%;
+  }
+}
+@media (min-width: 861px) {
+  .admin-editorial.route-memory-editor .admin-topbar {
+    min-height: 76px;
+  }
+}
+@media (min-width: 761px) {
+  .admin-editorial .memory-editor.is-expanded {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 980px;
+  }
+  .admin-editorial .memory-editor.is-expanded .editorial-inspector {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .admin-editorial .memory-editor {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .admin-editorial .memory-crumb {
+    display: flex;
+    min-width: 0;
+  }
+  .admin-editorial .memory-crumb button {
+    min-height: 44px;
+    font-size: 15px;
+    color: var(--primary);
+    min-width: 0;
+    gap: 3px;
+  }
+  .admin-editorial .memory-crumb button > svg:nth-of-type(2) {
+    display: inline;
+  }
+  .admin-editorial .memory-crumb button > svg:first-child,
+  .memory-crumb > svg,
+  .memory-crumb strong,
+  .admin-editorial .memory-toolbar .editorial-status,
+  .memory-editor .memory-expand,
+  .memory-editor .memory-date-field,
+  .admin-editorial .memory-editor .editorial-inspector h2 {
+    display: none;
+  }
+  .memory-toolbar {
+    gap: 2px;
+  }
+  .admin-editorial .memory-toolbar button[type="submit"] {
+    font-size: 14px;
+    min-height: 44px;
+    padding-inline: 16px;
+  }
+  .memory-mobile-status {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin: -10px 0 16px;
+  }
+  .memory-mobile-status button {
+    min-height: 44px;
+    color: #d4d5da;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+  .memory-mobile-status .editorial-status {
+    gap: 6px;
+  }
+  .admin-editorial .memory-editor .editorial-inspector {
+    display: none;
+    padding: 0;
+    margin: 0;
+    border: 0;
+  }
+  .admin-editorial .memory-editor .editorial-inspector.is-open {
+    display: block;
+  }
+  .admin-editorial .memory-editor .inspector-row {
+    min-height: 44px;
+  }
+  .admin-editorial .memory-editor .inspector-field {
+    margin-top: 16px;
+  }
+  .admin-editorial .memory-editor .mobile-inspector-toggle {
+    display: flex;
+    min-height: 66px;
+    border-top: 1px solid var(--border);
+    margin-top: 22px;
+    font-size: 15px;
+    font-weight: 500;
+  }
+  .mobile-inspector-toggle span {
+    margin-left: auto;
+    color: var(--muted-foreground);
+    font-size: 14px;
+    font-weight: 400;
+  }
+  .memory-editor .admin-writing-header button[data-slot] {
+    width: 78px;
+    min-height: 38px;
+    height: 38px;
+  }
+  .memory-editor .admin-markdown-tools button[data-slot] {
+    height: 44px;
+  }
+  .admin-editorial .memory-editor .memory-audience select {
+    font-size: 16px;
+  }
+  .memory-editor .admin-markdown-tools {
+    scrollbar-width: none;
+  }
+  .admin-editorial .memory-editor textarea.editorial-title {
+    margin-top: 29px;
+    margin-bottom: 20px;
+  }
+  .admin-editorial .memory-editor textarea.admin-writing-input {
+    min-height: 11em;
+    max-height: 54dvh;
+    font-size: 17px;
+    line-height: 1.72;
+  }
+}
+@media (max-width: 370px) {
+  .admin-editorial .memory-toolbar button[type="submit"] {
+    min-width: 0;
+    padding-inline: 10px;
+  }
+  .memory-toolbar .row-more {
+    width: 40px;
+  }
+  .admin-editorial .memory-crumb button {
+    font-size: 14px;
+  }
+  .memory-mobile-status .editorial-status {
+    font-size: 13px;
+  }
+  .memory-editor .admin-writing-header button[data-slot] {
+    width: 61px;
+    font-size: 13px;
+  }
+  .memory-editor .admin-writing-field > .preview-modes button {
+    padding-inline: 4px;
+    font-size: 13px;
+  }
+  .memory-editor .admin-writing-field > .preview-modes {
+    gap: 2px;
+  }
+}

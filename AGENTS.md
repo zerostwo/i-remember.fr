@@ -445,3 +445,8 @@ Current backend/product decisions:
   that visualizes data instead of listing entries, and a more useful media
   library tailored to a personal memory archive. Review the new visual
   direction before implementing the broad admin redesign.
+
+- On 2026-12-12 the owner approved the December admin designs in
+  `docs/admin-design-study-2026-12/` for implementation across desktop
+  and phone. Use the approved frames with real archive and media data.
+  Retain the public galaxy, private drafts and explicit publishing.

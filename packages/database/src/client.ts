@@ -3,7 +3,8 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import type { PrismaClient as PrismaClientInstance } from "@prisma/client";
 
 const require = createRequire(import.meta.url);
-const { PrismaClient } = require("@prisma/client") as typeof import("@prisma/client");
+const { PrismaClient, Prisma } = require("@prisma/client") as typeof import("@prisma/client");
+export { Prisma };
 
 const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClientInstance;

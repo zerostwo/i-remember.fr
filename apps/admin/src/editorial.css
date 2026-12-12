@@ -15,25 +15,6 @@
   background: var(--background);
   color: var(--foreground);
 }
-.admin-editorial .admin-sidebar,
-.admin-editorial .admin-mobile-sheet {
-  background: #222325;
-}
-.admin-editorial .admin-brand-name {
-  font:
-    25px/1.15 Georgia,
-    serif;
-  letter-spacing: -1px;
-}
-.admin-editorial .admin-search-trigger {
-  background: #1b1c1e;
-}
-.admin-editorial .admin-nav-button.is-active {
-  background: var(--accent);
-}
-.admin-editorial .admin-nav-button.is-active svg {
-  color: var(--primary);
-}
 .admin-editorial .admin-topbar {
   min-height: 66px;
   flex-wrap: nowrap;

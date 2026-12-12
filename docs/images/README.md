@@ -1,21 +1,19 @@
 # README screenshots
 
-These are curated documentation assets captured from the running application
-at a 1440 × 1000 desktop viewport, then compressed to WebP. The first three
-screenshots were captured on 2026-09-14.
+The admin screenshots were captured on December 12, 2026 at 1440 × 920 from a
+local build backed by an isolated PostgreSQL database. The examples use fictional
+entries, sample dates, view counts and media. [Photo credits](../admin-design-study-2026-12/README.md#design-sources)
+are shared with the December design study. No production data is included.
 
-- `galaxy.webp`: the public interactive memory galaxy.
-- `admin.webp`: the owner dashboard with authored demo memories.
-- `settings.webp`: the saved Site settings, including search identity.
+- `admin.webp` shows the dashboard and pinned views.
+- `media-library.webp` shows a photo referenced by a memory and a draft page.
+- `admin-workspace.jpg` shows the Page editor and publication settings.
+- `settings.webp` shows editable site identity and search settings.
 
-- `admin-workspace.jpg`: the Page editor with direct media insertion and footer
-  publishing controls, captured on 2026-10-29 with synthetic local content.
+The public screenshots retain the existing visual assets and their licensing.
+`galaxy.webp` shows the interactive memory galaxy captured on September 14, 2026.
+`upload-progress.webp` shows circular upload progress captured on October 18, 2026
+with a synthetic image and throttled transfer. Both used a local site.
 
-- `upload-progress.webp`: actual circular photo upload progress, captured locally
-  on 2026-10-18 with a synthetic image and throttled transfer.
-
-The screenshots use a separate local PostgreSQL database, demo@example.com, and
-fictional example memories. They contain no production records. The original PNG
-captures and browser logs remain ignored under `output/playwright/`; only these
-reviewed documentation images are committed. Screenshots show the project's existing
-visual assets and do not change their licensing.
+Only the reviewed documentation images are tracked. Raw captures, test logs
+and database fixtures stay outside the repository.

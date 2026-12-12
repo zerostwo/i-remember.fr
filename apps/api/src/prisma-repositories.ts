@@ -1,5 +1,6 @@
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import { getPrismaClient } from "@i-remember/database";
+import { getPrismaClient, Prisma } from "@i-remember/database";
+import { addedYearRange, adminAsset, countMedia, listMedia, mediaArchive, memoryArchive } from "./archive.js";
 import type {
   AttachmentInput,
   AssetCreateInput,
@@ -22,7 +23,7 @@ import type {
   UserUpdateInput,
 } from "./domain.js";
 import { ApiError } from "./errors.js";
-import { mediaStorageKey, registerMedia, syncMediaReferences } from "./media.js";
+import { registerMedia, syncMediaReferences } from "./media.js";
 import type {
   AssetRepository,
   AssetListQuery,
@@ -242,12 +243,38 @@ function user(row: any): UserRecord {
   };
 }
 
-function memoryWhere(query: MemoryListQuery) {
-  const q = query.q?.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+function sourceExcept(value: string) {
+  // A bare JSON NOT also excludes records without the source key.
   return {
-    ...(query.status === "all" ? {} : { status: query.status || "NORMAL" }),
-    ...(query.visibility === "all" ? {} : { visibility: query.visibility || "PUBLIC" }),
-    ...(query.submissions ? { AND: [{ metadata: { path: ["source"], equals: "public-submission" } }] } : {}),
+    OR: [
+      { metadata: { path: ["source"], not: value } },
+      { metadata: { path: ["source"], equals: Prisma.AnyNull } },
+    ],
+  };
+}
+
+async function memoryWhere(db: ReturnType<typeof getPrismaClient>, query: MemoryListQuery) {
+  const q = query.q?.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const and = [];
+  if (query.active) {
+    and.push({ status: { in: ["NORMAL", "PENDING"] } }, sourceExcept("page"));
+  }
+  if (query.submissions === "exclude") and.push(sourceExcept("public-submission"));
+  else if (query.submissions) and.push({ metadata: { path: ["source"], equals: "public-submission" } });
+  if (query.memoryYear === "missing") {
+    and.push({ metadata: { path: ["memoryDate"], equals: Prisma.AnyNull } });
+  } else if (query.memoryYear) {
+    and.push({ metadata: { path: ["memoryDate"], string_starts_with: query.memoryYear + "-" } });
+  }
+  if (query.addedYear) {
+    and.push({ createdAt: await addedYearRange(db, query.addedYear, query.timezone || "UTC") });
+  }
+  const status = query.status ?? (query.active ? "all" : "NORMAL");
+  const visibility = query.visibility ?? (query.active ? "all" : "PUBLIC");
+  return {
+    ...(status === "all" ? {} : { status }),
+    ...(visibility === "all" ? {} : { visibility }),
+    AND: and,
     ...(query.longForm ? { metadata: { path: ["isLongForm"], equals: true } } : {}),
     ...(q
       ? {
@@ -307,9 +334,35 @@ export class PrismaMemoryRepository implements MemoryRepository {
     if (owner) throw new ApiError(409, `This memory belongs to the page “${owner.slug}”. Edit or archive it in Pages.`, "page_managed_memory");
   }
 
+  async dashboard(timezone: string) {
+    // Keep the original all-status dashboard fields without reading memory
+    // bodies and attachments or issuing a separate query per status.
+    const [groups, recent, archive] = await Promise.all([
+      this.db.memory.groupBy({ by: ["status"], _count: { _all: true } }),
+      this.db.memory.findMany({
+        orderBy: [{ createdAt: "desc" }, { publicId: "desc" }],
+        select: { publicId: true, title: true, status: true, createdAt: true },
+        take: 5,
+      }),
+      memoryArchive(this.db, timezone),
+    ]);
+    const counts = new Map(groups.map(({ status, _count }) => [status, _count._all]));
+    return {
+      archive,
+      totalMemories: groups.reduce((sum, row) => sum + row._count._all, 0),
+      pendingMemories: counts.get("PENDING") ?? 0,
+      publishedMemories: counts.get("NORMAL") ?? 0,
+      archivedMemories: counts.get("ARCHIVED") ?? 0,
+      rejectedMemories: counts.get("REJECTED") ?? 0,
+      recentActivity: recent.map(({ publicId, title, status, createdAt }) => ({
+        id: publicId, title, status, createdAt: createdAt.toISOString(),
+      })),
+    };
+  }
+
   async list(query: MemoryListQuery) {
     const rows = await this.db.memory.findMany({
-      where: memoryWhere(query) as any,
+      where: await memoryWhere(this.db, query) as any,
       include: memoryInclude, omit: { searchText: true },
       orderBy: [...(query.sort === "updated_desc" ? [{ updatedAt: "desc" as const }] : query.sort ? [{ viewCount: query.sort === "views_asc" ? "asc" as const : "desc" as const }] : []), { createdAt: "desc" }, { publicId: "desc" }],
       ...(query.cursor ? { cursor: { publicId: query.cursor }, skip: 1 } : { skip: query.offset || 0 }),
@@ -319,7 +372,7 @@ export class PrismaMemoryRepository implements MemoryRepository {
   }
 
   async count(query: MemoryListQuery) {
-    return this.db.memory.count({ where: memoryWhere(query) as any });
+    return this.db.memory.count({ where: await memoryWhere(this.db, query) as any });
   }
 
   async random(exclude: string[]) {
@@ -855,34 +908,27 @@ export class PrismaReadinessRepository implements ReadinessRepository {
   }
 }
 
-function assetWhere(query: AssetListQuery = {}) {
-  const and: any[] = [];
-  if (query.q) and.push({ OR: [
-    { url: { contains: query.q, mode: "insensitive" } },
-    { metadata: { path: ["filename"], string_contains: query.q, mode: "insensitive" } },
-    { references: { some: { OR: [{ memory: { title: { contains: query.q, mode: "insensitive" } } }, { page: { title: { contains: query.q, mode: "insensitive" } } }] } } },
-  ] });
-  if (query.kind && ["image", "video", "audio"].includes(query.kind)) and.push({ type: { startsWith: query.kind + "/" } });
-  if (query.kind === "live") and.push({ metadata: { path: ["livePhoto"], equals: true } });
-  if (query.kind === "file") and.push({ NOT: ["image", "video", "audio"].map(kind => ({ type: { startsWith: kind + "/" } })) });
-  if (query.unused) and.push({ references: { none: {} } });
-  return { deletedAt: null, AND: and };
-}
 function mediaAsset(row: any): AssetRecord {
-  return { id: row.id, identity: row.identity, url: row.url, type: row.type, metadata: row.metadata,
-    usageCount: row._count?.references, canDelete: Boolean(mediaStorageKey(row.identity)), createdAt: row.createdAt };
+  return adminAsset({
+    id: row.id, identity: row.identity, url: row.url, type: row.type, metadata: row.metadata,
+    usageCount: row._count?.references, createdAt: row.createdAt,
+  });
 }
 export class PrismaAssetRepository implements AssetRepository {
   constructor(private readonly db = getPrismaClient()) {}
 
-  async list(limit: number, cursor?: string, query: AssetListQuery = {}) {
-    return (await this.db.mediaAsset.findMany({
-      where: assetWhere(query) as any, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-      include: { _count: { select: { references: true } } }, take: Math.min(limit, 201),
-    })).map(mediaAsset);
+  summary() {
+    return mediaArchive(this.db);
   }
-  async count(query: AssetListQuery = {}) { return this.db.mediaAsset.count({ where: assetWhere(query) as any }); }
+
+  list(limit: number, cursor?: string, query?: AssetListQuery) {
+    return listMedia(this.db, limit, cursor, query);
+  }
+
+  count(query?: AssetListQuery) {
+    return countMedia(this.db, query);
+  }
+
   async get(id: string) {
     const row = await this.db.mediaAsset.findFirst({ where: { id, deletedAt: null }, include: { _count: { select: { references: true } } } });
     return row ? mediaAsset(row) : null;

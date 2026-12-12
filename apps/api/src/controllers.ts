@@ -9,6 +9,7 @@ import type {
   UserRecord,
 } from "./domain.js";
 import { ApiError } from "./errors.js";
+import { adminMediaMetadata } from "./media.js";
 import { JSON_BODY_LIMITS, readJson, type RequestContext } from "./http.js";
 import {
   assertRateLimit,
@@ -73,7 +74,7 @@ function memoryDto(memory: MemoryRecord, includePrivate = false, summary = false
       id: attachment.id,
       url: attachment.url,
       type: attachment.type,
-      metadata: attachment.metadata || {},
+      metadata: (includePrivate && summary ? adminMediaMetadata(attachment) : attachment.metadata) || {},
       createdAt: attachment.createdAt.toISOString(),
     })),
     tags: (memory.tags || []).map((tag) => ({
@@ -505,7 +506,21 @@ export class AssetController {
   async list(context: RequestContext) {
     const principal = authenticate(context.req);
     const limit = assetListLimit(context.url.searchParams);
-    const query = { q: context.url.searchParams.get("q")?.slice(0, 200), kind: context.url.searchParams.get("kind") || undefined, unused: context.url.searchParams.get("unused") === "true" };
+    const params = context.url.searchParams;
+    const sort = params.get("sort") || "created_desc";
+    if (sort !== "created_desc" && sort !== "created_asc" && sort !== "name_asc") {
+      throw new ApiError(400, "Invalid media order", "invalid_asset_sort");
+    }
+    const query = {
+      q: params.get("q")?.trim().slice(0, 200),
+      kind: params.get("kind") || undefined,
+      unused: params.get("unused") === "true",
+      used: params.get("used") === "true",
+      sort,
+    } as const;
+    if (query.used && query.unused) {
+      throw new ApiError(400, "Choose one usage filter", "invalid_asset_usage");
+    }
     const rows = await this.assets.list(
       principal,
       limit + 1,

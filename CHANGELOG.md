@@ -9,8 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Resume drafts, review visitor submissions and open frequently viewed memories
-  from the dashboard. Keep filters and position when returning to the list.
+- Explore the archive by original year, year added and publication visibility.
+  Open matching records, visitor submissions or frequently opened memories
+  directly from the dashboard. Edit missing original dates in the list.
+- Pin filtered views, reopen recent work and search memories, pages, media
+  and actions from a collapsible sidebar. Restore filters and scroll position
+  when returning from an editor.
+- Search files by their name or the titles that use them. Preview Live Photos,
+  audio and video in place, select files across pages in gallery order and
+  retry failed uploads individually. Browse with small derived thumbnails.
 - Check desktop and phone cards, read the full text and confirm visibility
   before publishing. Only offer share links for accessible memories.
 - Reorder footer links by dragging or using buttons, inspect page links,

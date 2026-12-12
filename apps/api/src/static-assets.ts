@@ -1,7 +1,9 @@
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, realpathSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 import type { ApiErrorResponse } from "@i-remember/types";
+import sharp from "sharp";
+import { adminImageKey } from "./media.js";
 
 const contentTypes: Record<string, string> = {
   ".gif": "image/gif",
@@ -43,7 +45,33 @@ function assetPath(reqUrl = "/", rootDir: string, baseUrl: string) {
   if (filePath !== root && !filePath.startsWith(`${root}${sep}`)) {
     return { handled: true, forbidden: true };
   }
-  return { handled: true, filePath };
+  const thumbnail = key.startsWith("admin/") && url.searchParams.get("thumbnail") === "1";
+  if (thumbnail && !adminImageKey.test(key)) return { handled: true, forbidden: true };
+  return { handled: true, filePath, thumbnail, key };
+}
+
+// One fixed size, shared across the grid and palette. Coalesce requests for
+// the same file and keep a bounded in-memory cache, without disk sidecars.
+const thumbnails = new Map<string, Promise<Buffer>>();
+async function makeThumbnail(path: string) {
+  const image = sharp(path, { limitInputPixels: 64000000 });
+  const { format } = await image.metadata();
+  if (!["jpeg", "png", "webp", "gif"].includes(format || "")) throw new Error("Unsupported image");
+  return image
+    .rotate()
+    .resize(360, 360, { fit: "inside", withoutEnlargement: true })
+    .webp({ quality: 78 })
+    .toBuffer();
+}
+
+function thumbnailBytes(path: string, revision: number) {
+  const key = path + ":" + revision;
+  const cached = thumbnails.get(key);
+  if (cached) return cached;
+  const bytes = makeThumbnail(path);
+  if (thumbnails.size >= 96) thumbnails.delete(thumbnails.keys().next().value!);
+  thumbnails.set(key, bytes);
+  return bytes;
 }
 
 export function serveLocalAsset(
@@ -73,18 +101,42 @@ export function serveLocalAsset(
     return true;
   }
 
-  if (!existsSync(resolved.filePath)) {
+  let stat;
+  try {
+    stat = statSync(resolved.filePath, { throwIfNoEntry: false });
+    if (
+      stat &&
+      resolved.thumbnail &&
+      realpathSync(resolved.filePath) !== join(realpathSync(rootDir), resolved.key!)
+    ) {
+      res.statusCode = 403;
+      res.end();
+      return true;
+    }
+  } catch {
+    // A concurrent deletion can remove the source before the path check.
+    stat = undefined;
+  }
+  if (!stat?.isFile()) {
     res.statusCode = 404;
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.end(JSON.stringify(assetErrorBody("not_found", "Asset not found")));
     return true;
   }
 
-  const stat = statSync(resolved.filePath);
-  if (!stat.isFile()) {
-    res.statusCode = 404;
-    res.setHeader("Content-Type", "application/json; charset=utf-8");
-    res.end(JSON.stringify(assetErrorBody("not_found", "Asset not found")));
+  if (resolved.thumbnail) {
+    thumbnailBytes(resolved.filePath, stat.mtimeMs).then(
+      (bytes) => {
+        res.setHeader("Content-Type", "image/webp");
+        res.setHeader("Content-Length", String(bytes.length));
+        res.setHeader("Cache-Control", "public, max-age=3600");
+        res.end(req.method === "HEAD" ? undefined : bytes);
+      },
+      () => {
+        res.statusCode = 415;
+        res.end();
+      },
+    );
     return true;
   }
 

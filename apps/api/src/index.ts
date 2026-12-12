@@ -105,7 +105,7 @@ export function createApiV1Router(dependencies: ApiDependencies = {}) {
   );
   const settingService = new SettingService(runtimeSettingsService);
   const readinessService = new ReadinessService(readinessRepository);
-  const dashboardService = new DashboardService(memoryRepository, userRepository);
+  const dashboardService = new DashboardService(memoryRepository, userRepository, assetRepository, runtimeSettingsService);
   const agentService = new AgentService(memoryService);
   const authService = new AuthService(userRepository);
   const memories = new MemoryController(memoryService);

@@ -60,10 +60,20 @@ video/audio/Live Photo upload. `POST /assets/reconcile` inventories completed lo
 `admin/` files and `posts/revival-*` media families, skipping recent/incomplete files.
 It does not delete files or resurrect deleted registry entries.
 
-`GET /assets` accepts `limit` (up to 200), `cursor`, `q`, `kind`
-(`image`, `video`, `audio`, `live`, `file`) and `unused=true`, returning
-`pagination.total` and `pagination.nextCursor`. `GET /media/:id` returns current
-Memory/Page usage, including draft/archived owners. `DELETE /media/:id` requires
+`GET /assets` accepts `limit` (up to 200), `cursor`, `q`, `kind` and `sort`. The
+search matches filenames, URLs and associated Memory or Page titles. Select
+one of `image`, `video`, `audio`, `live` or `file` to filter by type. A Live
+Photo counts once under `live`. Use `used=true` or `unused=true` to filter
+by references. Ordering supports `created_desc` (default), `created_asc` and
+`name_asc`. Keep the filters and sort when using `pagination.nextCursor`.
+`pagination.total` covers all matching files.
+
+Each list row includes `usageCount` and the most recently edited owner's
+`usageTitle`, or null for unused media. Where available, use
+`metadata.thumbnailUrl` for the grid. Direct local admin image previews
+are metadata-free WebP files up to 360 pixels on each side. The original
+remains available at `url`. `GET /media/:id` returns current Memory/Page
+usage, including draft and archived owners. `DELETE /media/:id` requires
 admin authentication and zero references; otherwise it returns `409 asset_in_use`.
 Deleting a local media family removes its crops, full photo, motion and download
 components together. Retired registry IDs prevent an in-flight save from restoring
@@ -137,8 +147,16 @@ attachments, views and the database identity do not change when a URL changes.
 Existing long IDs remain usable; the schema migration reserves them before any
 renames. Admin editors expose this through the Public ID field.
 
-Admins can filter memories to visitor submissions with `submissions=true`
-and sort by last edit with `sort=updated_desc`. Both work with pagination.
+Admins can use `active=true` on `GET /api/v1/memories` to select published
+memories and drafts of every visibility, excluding managed Page mirrors.
+Combine it with `status=NORMAL` or `status=PENDING` and `visibility` to narrow
+the selection. `submissions=true` selects visitor submissions and
+`submissions=exclude` omits them. `memoryYear=YYYY` filters the original
+calendar date, `memoryYear=missing` selects undated entries and
+`addedYear=YYYY` filters creation time in the configured site timezone.
+These filters work with search, pagination and `sort=updated_desc`. Admin
+`summary=true` rows retain `memoryDate`, `visibility` and the exact `updatedAt`
+needed for `expectedUpdatedAt` on PATCH.
 
 To move footer links, send `POST /api/v1/menu-items/reorder?language=en`
 with `previous` and `next` arrays of all menu item IDs for the language,
@@ -146,8 +164,19 @@ including hidden links. The arrays must contain the same unique IDs. The
 server checks the previous order before updating positions in a transaction.
 A stale order returns HTTP 409. Reload the list before retrying.
 
-`GET /api/v1/dashboard` is admin-only and returns total memories, moderation
-counts, total users, and recent memory activity.
+`GET /api/v1/dashboard` is admin-only. Alongside all-record moderation
+counts, total users and recent activity it returns an `archive` object
+aggregated over the full active collection in PostgreSQL.
+
+- `total`, `published`, `drafts`, `visitors` and `missing` count active memories.
+  Visitor submissions are identified by provenance. `opens` sums recorded
+  lifetime opens across the same set.
+- `memoryYears` and `addedYears` return ascending `{ year, published, drafts }`
+  rows for represented years. Unknown dates have no original-year bucket.
+- `visibility` splits published memories into `PUBLIC`, `UNLISTED` and `PRIVATE`.
+- `media` covers the entire undeleted library. It returns `total`, `unused`
+  and `kinds` keyed by the five asset types. Each kind reports its `count`
+  and a single newest `sample` asset, or null for an empty category.
 
 `/api/v1/pages`, `/api/v1/menu-items`, and `/api/v1/settings` are
 admin-authenticated production content-management APIs backed by PostgreSQL.

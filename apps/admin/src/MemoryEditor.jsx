@@ -1,9 +1,30 @@
 import { randomUuid } from "./random-id.js";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { useContext, useEffect, useEffectEvent, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { DropdownMenu } from "radix-ui";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  CalendarDays,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CloudCheck,
+  Ellipsis,
+  ExternalLink,
+  Globe,
+  Link2,
+  LockKeyhole,
+  Maximize2,
+  Minimize2,
+  Settings2,
+  X,
+} from "lucide-react";
+import { MemoryDateDialog, dateLabel } from "./MemoryDateDialog.jsx";
+import { audience } from "./memory-filters.js";
 import { Button, Input } from "@i-remember/ui";
 import { MemoryCard } from "../../../packages/content/src/MemoryCard.jsx";
-import { EditorialLayout } from "./EditorialLayout.jsx";
+import { ToolbarTarget } from "./EditorialLayout.jsx";
 import { EditorAttachments, MediaThumbnail } from "./MediaWorkspace.jsx";
 import { Modal } from "./WorkspaceDialog.jsx";
 import { DocumentTitle, WritingField } from "./workspace.jsx";
@@ -26,10 +47,71 @@ const transitions = {
   archived: "Archive memory",
 };
 
+function EditorMenu({
+  busy,
+  record,
+  status,
+  requestTransition,
+  showPublishing,
+  showDate,
+  showPreview,
+}) {
+  const [trigger, setTrigger] = useState(null);
+  return (
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger asChild>
+        <button ref={setTrigger} className="row-more" type="button" aria-label="Memory actions">
+          <Ellipsis size={20} />
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal container={trigger?.closest(".i-remember-admin")}>
+        <DropdownMenu.Content
+          className="admin-memory-actions"
+          align="end"
+          sideOffset={6}
+          collisionPadding={12}
+        >
+          <DropdownMenu.Item onSelect={showPreview}>Preview memory</DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={showDate}>Memory date</DropdownMenu.Item>
+          <DropdownMenu.Item onSelect={showPublishing}>Publishing options</DropdownMenu.Item>
+          {status === "published" && record.visibility !== "PRIVATE" && (
+            <DropdownMenu.Item asChild>
+              <a href={record.publicUrl} target="_blank" rel="noreferrer">
+                Open on site
+              </a>
+            </DropdownMenu.Item>
+          )}
+          {record && (
+            <>
+              {status !== "pending" && (
+                <DropdownMenu.Item disabled={busy} onSelect={() => requestTransition("pending")}>
+                  {status === "published" ? "Move to draft…" : "Restore draft…"}
+                </DropdownMenu.Item>
+              )}
+              {status !== "published" && status !== "pending" && (
+                <DropdownMenu.Item disabled={busy} onSelect={() => requestTransition("published")}>
+                  Publish…
+                </DropdownMenu.Item>
+              )}
+              {status !== "archived" && (
+                <DropdownMenu.Item disabled={busy} onSelect={() => requestTransition("archived")}>
+                  Archive memory…
+                </DropdownMenu.Item>
+              )}
+            </>
+          )}
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+const audienceIcons = { PUBLIC: Globe, PRIVATE: LockKeyhole, UNLISTED: Link2 };
 export function MemoryEditor({
   memory,
   siteSettings,
   initialAttachment,
+  fromMedia,
   saveMemory,
   savingMemory,
   reportDirty,
@@ -41,6 +123,15 @@ export function MemoryEditor({
   navigate,
   editMemory,
 }) {
+  const toolbar = useContext(ToolbarTarget);
+  const [section] = useState(() => new URLSearchParams(location.search).get("section"));
+  const [preview, setPreview] = useState(section === "preview");
+  const [expanded, setExpanded] = useState(false);
+  const [publishing, setPublishing] = useState(section === "settings");
+  const [dateDialog, setDateDialog] = useState(false);
+  const inspector = useRef(null);
+  const writing = useRef(null);
+  const warning = useRef(null);
   const [record, setRecord] = useState(memory);
   const [draftKey] = useState(() => (memory ? undefined : randomUuid()));
   const [draft, setDraft] = useState(() => ({
@@ -50,7 +141,7 @@ export function MemoryEditor({
     locationName: memory?.locationName || "",
     memoryDate: memory?.memoryDate || "",
     visibility: memory?.visibility || "PUBLIC",
-    attachments: memory?.attachments || (initialAttachment ? [initialAttachment] : []),
+    attachments: memory?.attachments || [initialAttachment].flat().filter(Boolean),
   }));
   const [baseline, setBaseline] = useState(!memory && initialAttachment ? null : draft);
   const [error, setError] = useState(null);
@@ -64,17 +155,40 @@ export function MemoryEditor({
   const startedWithAttachment = useRef(!memory && Boolean(initialAttachment));
   const status = record?.status || "pending";
   const dirty = draft !== baseline;
+  const AudienceIcon = audienceIcons[draft.visibility];
   const publicId = draft.linkId ?? record?.publicId ?? "";
   const idValid =
     publicId === (record?.publicId || "") || /^[A-Za-z][A-Za-z0-9-]{3,31}$/.test(publicId);
   const hasText = Boolean(draft.title.trim() || draft.bodyMarkdown.trim());
   useEffect(() => {
     if (startedWithAttachment.current) reportDirty(true);
-    if (new URLSearchParams(window.location.search).get("section") === "settings") {
-      document.querySelector(".memory-audience")?.scrollIntoView({ block: "start" });
+    if (section === "settings") {
+      inspector.current?.scrollIntoView({ block: "start" });
     }
     return () => onUploadingChange(false);
-  }, [reportDirty, onUploadingChange]);
+  }, [reportDirty, onUploadingChange, section]);
+  useEffect(() => {
+    if (error || validationMessage) warning.current?.scrollIntoView({ block: "nearest" });
+  }, [error, validationMessage]);
+
+  function showPublishing() {
+    setExpanded(false);
+    setPublishing(true);
+    requestAnimationFrame(() => {
+      inspector.current?.scrollIntoView({ block: "start" });
+      inspector.current?.querySelector("select")?.focus({ preventScroll: true });
+    });
+  }
+
+  function showPreview() {
+    setPreview(true);
+    requestAnimationFrame(() => {
+      writing.current?.scrollIntoView({ block: "start" });
+      writing.current
+        ?.querySelector(".admin-writing-header [aria-pressed=true]")
+        ?.focus({ preventScroll: true });
+    });
+  }
 
   function update(fields) {
     const next = { ...editing.current, ...fields };
@@ -194,22 +308,69 @@ export function MemoryEditor({
               ? "Draft saved"
               : savedMessage || statuses[status];
 
+  const statusLabel = (
+    <span role="status" className="editorial-status">
+      {publish && record && !busy && !dirty && !validationMessage && !error && (
+        <CloudCheck size={17} />
+      )}
+      {statusText}
+    </span>
+  );
+
   return (
-    <EditorialLayout
-      section="Memories"
-      detail={draft.title.trim() || "New memory"}
-      onBack={() => navigate("memory")}
-      title={record ? "Edit memory" : "New memory"}
-      description="The title is searchable. Your story appears on the card."
-      status={statusText}
-      action={
-        <Button type="submit" form="memory-editor-form" disabled={busy || (!publish && !dirty)}>
-          {publish ? "Publish…" : "Save changes"}
-        </Button>
-      }
-    >
+    <>
+      {toolbar &&
+        createPortal(
+          <>
+            <div className="editorial-crumb memory-crumb">
+              <button type="button" onClick={() => navigate(fromMedia ? "attachments" : "memory")}>
+                <ArrowLeft size={18} />
+                <ChevronLeft size={22} />
+                {fromMedia ? "Media library" : "Memories"}
+              </button>
+              <ChevronRight size={15} />
+              <strong>{draft.title.trim() || "New memory"}</strong>
+            </div>
+            <div className="editorial-actions memory-toolbar">
+              {statusLabel}
+              <EditorMenu
+                {...{ busy, record, status, requestTransition, showPublishing, showPreview }}
+                showDate={() => setDateDialog(true)}
+              />
+              <Button
+                type="submit"
+                form="memory-editor-form"
+                disabled={busy || (!publish && !dirty)}
+              >
+                {publish ? "Publish…" : "Save changes"}
+              </Button>
+            </div>
+          </>,
+          toolbar,
+        )}
+      <h1 className="sr-only">{record ? "Edit memory" : "New memory"}</h1>
+      <div className="memory-mobile-status">
+        {statusLabel}
+        <button
+          type="button"
+          aria-label={"Memory date, " + dateLabel(draft.memoryDate)}
+          onClick={() => setDateDialog(true)}
+        >
+          {dateLabel(draft.memoryDate)}
+          <ChevronRight size={16} />
+        </button>
+      </div>
+      {dateDialog && (
+        <MemoryDateDialog
+          local
+          value={draft.memoryDate}
+          title="Memory date"
+          onClose={() => setDateDialog(false)}
+          onSave={(memoryDate) => update({ memoryDate })}
+        />
+      )}
       {(error || validationMessage) && (
-        <div className="editorial-error" role="alert">
+        <div className="editorial-error" role="alert" ref={warning}>
           {error?.message || validationMessage}
           {error?.code === "memory_changed" ? (
             <button type="button" onClick={() => editMemory(error.recordId || record.id)}>
@@ -230,7 +391,7 @@ export function MemoryEditor({
       )}
       <form
         id="memory-editor-form"
-        className="editorial-page memory-editor"
+        className={"editorial-page memory-editor" + (expanded ? " is-expanded" : "")}
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
@@ -238,10 +399,23 @@ export function MemoryEditor({
           else if (dirty) void persist(status);
         }}
       >
-        <section className="editorial-document">
+        <section className="editorial-document" ref={writing}>
           <WritingField
             label="Memory content"
-            initialPreview={new URLSearchParams(location.search).get("section")==="preview"}
+            preview={preview}
+            onPreviewChange={setPreview}
+            toolbarAction={
+              <button
+                type="button"
+                className="memory-expand"
+                aria-label={expanded ? "Show publishing options" : "Expand writing area"}
+                title={expanded ? "Show publishing options" : "Expand writing area"}
+                aria-pressed={expanded}
+                onClick={() => setExpanded(!expanded)}
+              >
+                {expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+              </button>
+            }
             card={<MemoryCard memory={{ ...record, ...draft }} settings={siteSettings} />}
             value={draft.bodyMarkdown}
             previewTitle={draft.title}
@@ -270,44 +444,79 @@ export function MemoryEditor({
             }}
           />
         </section>
-        <aside className="editorial-inspector" id="memory-publishing">
+
+        <button
+          type="button"
+          className="mobile-inspector-toggle"
+          aria-expanded={publishing}
+          aria-controls="memory-publishing"
+          onClick={() => (publishing ? setPublishing(false) : showPublishing())}
+        >
+          <Settings2 size={18} />
+          Publishing options <span>{audience[draft.visibility]}</span>
+          {publishing ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+        </button>
+        <aside
+          className={"editorial-inspector" + (publishing ? " is-open" : "")}
+          id="memory-publishing"
+          ref={inspector}
+        >
           <h2>Publishing</h2>
           <div className="inspector-row">
-            Status <span>{statuses[status]}</span>
+            Status <span className={"archive-status is-" + status}>{statuses[status]}</span>
           </div>
-          <label className="inspector-row memory-audience">
+          <div className="inspector-field memory-date-field">
+            <span>Memory date</span>
+            <div>
+              <button
+                type="button"
+                aria-label={"Memory date, " + dateLabel(draft.memoryDate)}
+                onClick={() => setDateDialog(true)}
+              >
+                <CalendarDays size={17} />
+                {dateLabel(draft.memoryDate)}
+              </button>
+              {draft.memoryDate && (
+                <button
+                  type="button"
+                  aria-label="Clear memory date"
+                  onClick={() => update({ memoryDate: "" })}
+                >
+                  <X size={16} />
+                </button>
+              )}
+            </div>
+            <p>Only you can see this date.</p>
+          </div>
+          <label className="inspector-field memory-audience">
             {publish ? "Visibility after publishing" : "Visibility"}
-            <select
-              aria-label="Visibility"
-              value={draft.visibility}
-              onChange={(event) => update({ visibility: event.target.value })}
-            >
-              <option value="PUBLIC">Public</option>
-              <option value="UNLISTED">Unlisted</option>
-              <option value="PRIVATE">Private</option>
-            </select>
-          </label>
-          <p>
-            {status === "pending" && !hasText && dirty
-              ? "Add a title or write some text to save this draft."
-              : status === "pending"
-                ? "Drafts save automatically and stay private until you publish."
-                : status === "published"
+            <span className="memory-select">
+              <AudienceIcon size={17} />
+              <select
+                aria-label="Visibility"
+                value={draft.visibility}
+                onChange={(event) => update({ visibility: event.target.value })}
+              >
+                {Object.entries(audience).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown size={15} />
+            </span>
+            <span className="audience-help">
+              {publish && !hasText && dirty
+                ? "Add a title or write some text to save this draft."
+                : publish || status === "published"
                   ? visibilityDescriptions[draft.visibility]
                   : "Hidden from visitors."}
-          </p>
-          <label className="admin-workspace-field">
-            Memory date
-            <Input
-              type="date"
-              min="0001-01-01"
-              max="9999-12-31"
-              value={draft.memoryDate}
-              onChange={(event) => update({ memoryDate: event.target.value })}
-            />
+            </span>
           </label>
           <details className="editorial-advanced">
-            <summary>Advanced</summary>
+            <summary>
+              Advanced <ChevronRight size={16} />
+            </summary>
             <label className="admin-workspace-field">
               Author display name
               <Input
@@ -336,38 +545,10 @@ export function MemoryEditor({
                 onChange={(event) => update({ locationName: event.target.value })}
               />
             </label>
-            {record && (
-              <div className="editorial-lifecycle">
-                {status !== "pending" && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => requestTransition("pending")}
-                  >
-                    {status === "published" ? "Move to draft…" : "Restore draft…"}
-                  </button>
-                )}
-                {status !== "published" && status !== "pending" && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => requestTransition("published")}
-                  >
-                    Publish…
-                  </button>
-                )}
-                {status !== "archived" && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => requestTransition("archived")}
-                  >
-                    Archive memory…
-                  </button>
-                )}
-              </div>
-            )}
           </details>
+          <button type="button" className="editorial-public-link" onClick={showPreview}>
+            Preview memory <ArrowUpRight size={15} />
+          </button>
           {status === "published" && record.visibility !== "PRIVATE" && (
             <a
               className="editorial-public-link"
@@ -393,17 +574,23 @@ export function MemoryEditor({
               : "Save your changes as a private draft."
         }
       >
-        {intent==="published" && <div className="publish-review">
-          {draft.attachments[0] && <MediaThumbnail asset={draft.attachments[0]}/>}
-          <strong>{draft.title}</strong>
-          <label>Visibility
-            <select value={publishAudience} onChange={event=>setPublishAudience(event.target.value)}>
-              <option value="PUBLIC">Public</option>
-              <option value="UNLISTED">Unlisted</option>
-              <option value="PRIVATE">Private</option>
-            </select>
-          </label>
-        </div>}
+        {intent === "published" && (
+          <div className="publish-review">
+            {draft.attachments[0] && <MediaThumbnail asset={draft.attachments[0]} />}
+            <strong>{draft.title}</strong>
+            <label>
+              Visibility
+              <select
+                value={publishAudience}
+                onChange={(event) => setPublishAudience(event.target.value)}
+              >
+                <option value="PUBLIC">Public</option>
+                <option value="UNLISTED">Unlisted</option>
+                <option value="PRIVATE">Private</option>
+              </select>
+            </label>
+          </div>
+        )}
         <div className="editorial-confirm">
           <Button type="button" variant="outline" onClick={() => setIntent(null)}>
             Cancel
@@ -412,7 +599,8 @@ export function MemoryEditor({
             type="button"
             onClick={() => {
               const next = intent;
-              if (next === "published" && publishAudience !== draft.visibility) update({visibility:publishAudience});
+              if (next === "published" && publishAudience !== draft.visibility)
+                update({ visibility: publishAudience });
               setIntent(null);
               void persist(next);
             }}
@@ -421,6 +609,6 @@ export function MemoryEditor({
           </Button>
         </div>
       </Modal>
-    </EditorialLayout>
+    </>
   );
 }

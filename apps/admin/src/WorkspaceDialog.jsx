@@ -44,3 +44,24 @@ export function Modal({ title, description, children, open, onClose, className =
     </Dialog.Root>
   );
 }
+
+export function LeaveDraftDialog({ open, onCancel, onDiscard }) {
+  return (
+    <Modal
+      open={open}
+      title="Unsaved changes"
+      description="Your changes have not been saved. Stay here to keep editing, or discard them to leave."
+      onClose={onCancel}
+      className="admin-leave-dialog"
+    >
+      <div className="admin-leave-actions">
+        <Button type="button" variant="outline" onClick={onDiscard}>
+          Discard changes
+        </Button>
+        <Button type="button" onClick={onCancel}>
+          Keep editing
+        </Button>
+      </div>
+    </Modal>
+  );
+}

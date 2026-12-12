@@ -1,19 +1,24 @@
 # Admin App
 
-React admin workspace for the Figma V2 `songqi.org` private control surface.
+React workspace for the owner of a personal archive. See the [approved December design](../../docs/admin-design-study-2026-12/README.md).
 The complete application, styles, API adapters, and adapter checks live in this
 package; the root Vite build consumes `src/main.jsx` directly.
 
-Launch information architecture:
+The main destinations are
 
 - Dashboard
 - Memories and the dedicated memory editor
 - Pages
-- Attachments
+- Media library at `/admin/attachments`
 - Navigation
 - Settings with Site, Account, Security, and Backup tabs
 
-Global search is a Spotlight overlay opened with Command-K or Control-K.
+Use Command-K or Control-K to search memories, pages, media and actions.
+Pinned memory queries and the compact sidebar preference are stored in the
+current browser. History entries retain filters and the return position.
+The [dashboard API](../../docs/api.md) supplies full-archive counts and samples.
+The original calendar date stays independent of the time zone used for
+the date added.
 Comments and Theme remain absent until they have end-to-end product behavior.
 
 - Dev: `pnpm --filter @i-remember/admin dev`
@@ -21,7 +26,7 @@ Comments and Theme remain absent until they have end-to-end product behavior.
 - Test: `pnpm --filter @i-remember/admin test`
 
 The writing workspace separates content from publishing settings. Pages use
-`/admin/pages/editor?slug=<key>` and new pages remain unsaved drafts until saved.
+`/admin/pages/editor?slug=<key>` and autosave private drafts. Publishing requires confirmation.
 The media library previews photos, videos, audio and Live Photos, shows where a
 file is used, and removes individual memory references without deleting shared
 storage. Editors can reuse media and change cover order; Page Markdown can insert

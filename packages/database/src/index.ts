@@ -1,4 +1,4 @@
-export { createPrismaClient, getPrismaClient } from "./client.js";
+export { createPrismaClient, getPrismaClient, Prisma } from "./client.js";
 export {
   commentStatuses,
   menuItemTypes,

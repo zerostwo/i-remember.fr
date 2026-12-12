@@ -9,11 +9,38 @@ return visit. The browser saves the text, contact fields, consent choice and
 composition of completed uploads. Publishing successfully or confirming
 that you want to discard it clears the draft.
 
-## Publish a page
+## Manage your archive
 
-Use **Pages → New page** to write in Markdown. Choose **Published**, select **Show in footer navigation**, then **Save page**. Visitors can open the full page from the footer or its direct link. Use **Navigation** for custom labels, ordering and groups. Archiving a page withdraws it from public view.
+The dashboard groups memories by their original date or by when you added
+them. Choose a year or a visibility group to see its entries. **Missing dates**
+opens memories you can date without changing their publication status. Lifetime
+opens include repeat views. The dashboard excludes archived and rejected entries
+and the public copies of managed pages.
 
-![The owner’s Page editor with writing and publishing controls](docs/images/admin-workspace.jpg)
+![The dashboard with yearly activity, visibility and media counts](docs/images/admin.webp)
+
+Pin a filtered view for later or reopen a recent draft from the sidebar.
+**Command-K** or **Control-K** searches memories, pages, files and actions.
+Drafts save automatically. Use **Publish** to make a draft live and **Save
+changes** to update a published entry.
+
+### Reuse media
+
+Search by filename or by the title of a memory or page. Open a file to preview
+it and see where it is used. Follow a reference to edit the story, then return
+to the same file. Select files in gallery order when adding them to a memory.
+The first item is the cover. Removing a file from a gallery keeps it in the
+library. Only unused managed files can be permanently deleted.
+
+![The media library with a photo used in a memory and a page](docs/images/media-library.webp)
+
+### Publish a page
+
+Choose **Pages → New page** to write in Markdown. Turn on **Show in footer**
+and confirm **Publish**. Use **Navigation** to change labels, ordering and
+groups. Archiving a page withdraws it from public view.
+
+![The Page editor with writing and publishing controls](docs/images/admin-workspace.jpg)
 
 ## Self-host with Docker Compose
 

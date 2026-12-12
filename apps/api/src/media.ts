@@ -18,6 +18,25 @@ export function mediaStorageKey(identity: string) {
     : null;
 }
 
+export const adminImageKey = /^admin\/[a-zA-Z0-9._-]+\.(?:jpe?g|png|webp|gif)$/i;
+
+// Thumbnails are derived for admin responses. Original URLs and stored
+// attachment metadata continue to describe the full file.
+export function adminMediaMetadata(asset: {
+  type?: string;
+  url: string;
+  metadata?: Record<string, unknown> | null;
+}) {
+  if (!asset.type?.startsWith("image/") || !asset.url.startsWith("/")) return asset.metadata;
+  const identity = mediaIdentity(asset.url);
+  const key = mediaStorageKey(identity);
+  if (!key) return asset.metadata;
+  if (key.startsWith("posts/")) return { ...asset.metadata, thumbnailUrl: identity + "/thumb.jpg" };
+  if (adminImageKey.test(key))
+    return { ...asset.metadata, thumbnailUrl: identity + "?thumbnail=1" };
+  return asset.metadata;
+}
+
 export function inlineMediaUrls(content: string) {
   const html = micromark(content);
   return [

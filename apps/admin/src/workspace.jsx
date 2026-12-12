@@ -7,9 +7,11 @@ import {
   Search,
   Eye,
   Pencil,
+  Plus,
   Bold,
   Italic,
   Heading2,
+  Quote,
   Link,
   List,
   ExternalLink,
@@ -20,7 +22,6 @@ import { EditorialLayout } from "./EditorialLayout.jsx";
 import { assetName, mediaKind, MediaPicker } from "./MediaWorkspace.jsx";
 import { v1AssetPreviewUrls } from "./v1-assets.js";
 import { Modal } from "./WorkspaceDialog.jsx";
-export { MediaLibrary, EditorAttachments, assetName, mediaKind } from "./MediaWorkspace.jsx";
 
 export function DocumentTitle({onChange, ...props}) {
   const field = useRef(null);
@@ -44,6 +45,9 @@ export function DocumentTitle({onChange, ...props}) {
 export function WritingField({
   card,
   initialPreview = false,
+  preview: controlledPreview,
+  onPreviewChange,
+  toolbarAction,
   titleField,
   previewTitle,
   label,
@@ -58,7 +62,9 @@ export function WritingField({
   const insertionRange = useRef(null);
   const valueRef = useRef(value);
   valueRef.current = value;
-  const [preview, setPreview] = useState(initialPreview);
+  const [localPreview, setLocalPreview] = useState(initialPreview);
+  const preview = controlledPreview ?? localPreview;
+  const setPreview = onPreviewChange ?? setLocalPreview;
   const [mode, setMode] = useState("card");
   const reader = { title: previewTitle, bodyMarkdown: value };
   const heading = card ? memoryReaderTitle(reader) : previewTitle || "Page title";
@@ -66,10 +72,11 @@ export function WritingField({
     id = useId();
   useEffect(() => {
     if (!textarea.current) return;
+    if (card && CSS.supports("field-sizing", "content")) return;
     textarea.current.style.height = "auto";
     textarea.current.style.height =
       Math.min(420, Math.max(180, textarea.current.scrollHeight)) + "px";
-  }, [value, preview]);
+  }, [value, preview, Boolean(card)]);
   const tools = [
     [Bold, "Bold", "**", "**", "bold text"],
     [Italic, "Italic", "_", "_", "italic text"],
@@ -77,6 +84,7 @@ export function WritingField({
     [Link, "Link", "[", "](https://)", "link text"],
     [List, "List", "\n- ", "", "List item"],
   ];
+  if (card) tools.push([Quote, "Quote", "\n> ", "", "Quoted text"]);
   const insert = (before, after, fallback) => {
     const field = textarea.current;
     if (!field) return;
@@ -153,6 +161,7 @@ export function WritingField({
               </Button>
             ) : null}
           </div>
+          {toolbarAction}
           {titleField}
           <textarea
             ref={textarea}
@@ -217,81 +226,113 @@ function PageList({ data, editPage, createPage, openMenu }) {
       (status === "all" || status === page.status) &&
       `${page.title} ${page.slug}`.toLocaleLowerCase().includes(query.toLocaleLowerCase()),
   );
+  const count = pages.length + (pages.length === 1 ? " page" : " pages");
   return (
-    <div className="admin-pages-workspace">
-      <div className="admin-workspace-toolbar">
-        <label className="admin-workspace-search">
-          <Search size={17} />
-          <Input
-            aria-label="Search pages"
-            type="search"
-            placeholder="Search pages…"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </label>
-        <select
-          aria-label="Page status"
-          value={status}
-          onChange={(event) => setStatus(event.target.value)}
-        >
-          <option value="all">All statuses</option>
-          <option value="PUBLISHED">Published</option>
-          <option value="DRAFT">Draft</option>
-          <option value="ARCHIVED">Archived</option>
-        </select>
-        <span className="admin-workspace-count">{pages.length} pages</span>
-      </div>
-      <div className="admin-page-list">
-        {pages.map((page) => {
-          const links = data.menu.filter(item => item.type === "PAGE" && item.targetValue === page.slug);
-          const active = links.find(item => item.isVisible && (!item.parentId || data.menu.some(group=>group.id===item.parentId && group.isVisible)));
-          const link = active || links[0];
-          const parent = data.menu.find(item=>item.id===link?.parentId);
-          return <div key={page.id} className="page-library-row">
-          <button
-            className="admin-page-row"
-            type="button"
-            key={page.id}
-            onClick={() => editPage(page.slug)}
+    <EditorialLayout
+      title="Pages"
+      description={count}
+      action={
+        <Button onClick={createPage}>
+          <Plus size={17} />
+          New page
+        </Button>
+      }
+    >
+      <div className="admin-pages-workspace">
+        <div className="admin-workspace-toolbar">
+          <label className="admin-workspace-search">
+            <Search size={17} />
+            <Input
+              aria-label="Search pages"
+              type="search"
+              placeholder="Search pages…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          <select
+            aria-label="Page status"
+            value={status}
+            onChange={(event) => setStatus(event.target.value)}
           >
-            <File size={21} strokeWidth={1.4} />
-            <span>
-              <strong>{page.title}</strong>
-              <small>{active && page.status==="PUBLISHED" ? "In footer" : "Not in footer"}{parent && " · " + parent.label}</small>
-            </span>
-            <span className="admin-page-status">{page.status.toLowerCase()}</span>
-            <ArrowRight size={17} />
-          </button>
-          {link && <button className="page-footer-link" onClick={()=>openMenu(link.id)} aria-label={"Navigation for " + page.title}>Navigation</button>}
-        </div>;
-        })}
-      </div>
-      {!pages.length ? (
-        <div className="admin-workspace-empty">
-          <File size={32} />
-          <h3>{data.pages?.length ? "No matching pages" : "A place for the longer story"}</h3>
-          <p>
-            {data.pages?.length
-              ? "Try another search or status."
-              : "Create an About page, a biography, or another article for your footer."}
-          </p>
-          {!data.pages?.length ? (
-            <Button onClick={createPage}>Create a page</Button>
-          ) : (
-            <Button
-              variant="outline"
-              onClick={() => {
-                setQuery("");
-                setStatus("all");
-              }}
-            >
-              Clear filters
-            </Button>
-          )}
+            <option value="all">All statuses</option>
+            <option value="PUBLISHED">Published</option>
+            <option value="DRAFT">Draft</option>
+            <option value="ARCHIVED">Archived</option>
+          </select>
+          <span className="admin-workspace-count">{count}</span>
         </div>
-      ) : null}
-    </div>
+        <div className="admin-page-list">
+          {pages.map((page) => {
+            const links = data.menu.filter(
+              (item) => item.type === "PAGE" && item.targetValue === page.slug,
+            );
+            const active = links.find(
+              (item) =>
+                item.isVisible &&
+                (!item.parentId ||
+                  data.menu.some((group) => group.id === item.parentId && group.isVisible)),
+            );
+            const link = active || links[0];
+            const parent = data.menu.find((item) => item.id === link?.parentId);
+            return (
+              <div key={page.id} className="page-library-row">
+                <button
+                  className="admin-page-row"
+                  type="button"
+                  key={page.id}
+                  onClick={() => editPage(page.slug)}
+                >
+                  <File size={21} strokeWidth={1.4} />
+                  <span>
+                    <strong>{page.title}</strong>
+                    <small>
+                      {active && page.status === "PUBLISHED" ? "In footer" : "Not in footer"}
+                      {parent && " · " + parent.label}
+                    </small>
+                  </span>
+                  <span className="admin-page-status">{page.status.toLowerCase()}</span>
+                  <ArrowRight size={17} />
+                </button>
+                {link && (
+                  <button
+                    className="page-footer-link"
+                    onClick={() => openMenu(link.id)}
+                    aria-label={"Navigation for " + page.title}
+                  >
+                    Navigation
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {!pages.length ? (
+          <div className="admin-workspace-empty">
+            <File size={32} />
+            <h3>{data.pages?.length ? "No matching pages" : "A place for the longer story"}</h3>
+            <p>
+              {data.pages?.length
+                ? "Try another search or status."
+                : "Create an About page, a biography, or another article for your footer."}
+            </p>
+            {!data.pages?.length ? (
+              <Button onClick={createPage}>Create a page</Button>
+            ) : (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setQuery("");
+                  setStatus("all");
+                }}
+              >
+                Clear filters
+              </Button>
+            )}
+          </div>
+        ) : null}
+      </div>
+    </EditorialLayout>
   );
 }
 export function PagesWorkspace(props) {
@@ -311,6 +352,7 @@ const pageTransitions = {
 };
 
 function PageEditorWorkspace({
+  fromMedia,
   data,
   selectedPageSlug,
   savePage,
@@ -458,9 +500,9 @@ function PageEditorWorkspace({
   const publish = status === "DRAFT";
   return (
     <EditorialLayout
-      section="Pages"
+      section={fromMedia ? "Media library" : "Pages"}
       detail={draft.title.trim() || "New page"}
-      onBack={() => navigate("pages")}
+      onBack={() => navigate(fromMedia ? "attachments" : "pages")}
       title={record ? "Edit page" : "New page"}
       description="Write and publish a page for your site."
       status={statusText}
@@ -647,26 +689,5 @@ function PageEditorWorkspace({
         </div>
       </Modal>
     </EditorialLayout>
-  );
-}
-
-export function LeaveDraftDialog({ open, onCancel, onDiscard }) {
-  return (
-    <Modal
-      open={open}
-      title="Unsaved changes"
-      description="Your changes have not been saved. Stay here to keep editing, or discard them to leave."
-      onClose={onCancel}
-      className="admin-leave-dialog"
-    >
-      <div className="admin-leave-actions">
-        <Button type="button" variant="outline" onClick={onDiscard}>
-          Discard changes
-        </Button>
-        <Button type="button" onClick={onCancel}>
-          Keep editing
-        </Button>
-      </div>
-    </Modal>
   );
 }

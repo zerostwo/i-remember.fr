@@ -110,6 +110,7 @@ export type AssetRecord = {
   memoryId?: string;
   identity?: string;
   usageCount?: number;
+  usageTitle?: string | null;
   canDelete?: boolean;
   url: string;
   type: string;

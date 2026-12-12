@@ -263,8 +263,19 @@ export function memoryListQuery(searchParams: URLSearchParams): MemoryListQuery 
   if (searchParams.has("legacyId") || searchParams.has("legacy_id")) {
     throw new ApiError(400, "Legacy memory ids are not supported", "unsupported_legacy_id");
   }
-  const status = text(searchParams.get("status"), "NORMAL", 20).toUpperCase();
-  const visibility = text(searchParams.get("visibility"), "PUBLIC", 20).toUpperCase();
+  const active = searchParams.get("active") === "true";
+  const status = text(searchParams.get("status"), active ? "ALL" : "NORMAL", 20).toUpperCase();
+  const visibility = text(searchParams.get("visibility"), active ? "ALL" : "PUBLIC", 20).toUpperCase();
+  const memoryYear = searchParams.get("memoryYear") ?? undefined;
+  const addedYear = searchParams.get("addedYear") ?? undefined;
+  const submissions = searchParams.get("submissions");
+  const year = /^(?!0000)\d{4}$/;
+  if (memoryYear !== undefined && memoryYear !== "missing" && !year.test(memoryYear)) {
+    throw new ApiError(400, "Invalid memory year", "invalid_memory_year");
+  }
+  if (addedYear !== undefined && !year.test(addedYear)) {
+    throw new ApiError(400, "Invalid year added", "invalid_added_year");
+  }
   const limit = limitParam(searchParams);
 
   if (status !== "ALL" && !memoryStatusValues.has(status)) {
@@ -278,7 +289,10 @@ export function memoryListQuery(searchParams: URLSearchParams): MemoryListQuery 
     cursor: cursorParam(searchParams),
     offset: Math.min(1000000, Math.max(0, Number.parseInt(searchParams.get("offset") || "0", 10) || 0)),
     sort: ["views_asc", "views_desc", "updated_desc"].includes(searchParams.get("sort") || "") ? searchParams.get("sort") as "views_asc" | "views_desc" | "updated_desc" : undefined,
-    submissions: searchParams.get("submissions") === "true",
+    active,
+    memoryYear,
+    addedYear,
+    submissions: submissions === "exclude" ? "exclude" : submissions === "true",
     longForm: searchParams.get("longForm") === "true",
     summary: searchParams.get("summary") === "true",
     q: searchParams.get("q") || searchParams.get("tag") || undefined,

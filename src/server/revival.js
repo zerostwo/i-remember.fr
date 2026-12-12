@@ -1739,7 +1739,7 @@ async function handleRequest(backend, req, res, next, options = {}) {
     if (options.transformIndexHtml &&
         (/^\/node_modules\/\.vite\/deps\//.test(pathname) ||
          /^\/node_modules\/(?:\.pnpm\/vite@[^/]+\/node_modules\/)?vite\/dist\/client\/env\.mjs$/.test(pathname) ||
-         /^\/node_modules\/(?:\.pnpm\/@fontsource-variable\+geist@[^/]+\/node_modules\/)?@fontsource-variable\/geist\/files\/[^/]+\.woff2$/.test(pathname) ||
+         /^\/node_modules\/(?:\.pnpm\/@fontsource-variable\+(?:geist|inter|lora)@[^/]+\/node_modules\/)?@fontsource-variable\/(?:geist|inter|lora)\/files\/[^/]+\.woff2$/.test(pathname) ||
          /^\/src\/(?:index\.css$|public-markdown\.js$|components\/|lib\/)/.test(pathname))) {
       next();
       return;

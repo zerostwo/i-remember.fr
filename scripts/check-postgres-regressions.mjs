@@ -304,6 +304,7 @@ try {
   await repository.update(accentMemory.publicId, { content: "The revised ending", title: `${prefix} revised` });
   assert.ok(!(await service.page(anonymous, { q: "cafe au lait", limit: 10 })).data.some(item => item.id === accentMemory.id));
   await db.memory.delete({ where: { id: accentMemory.id } });
+  const previousArchive = (await repository.dashboard("UTC")).archive;
   const createdAt = new Date("2026-01-01T00:00:00Z");
   await db.memory.createMany({
     data: Array.from({ length: 405 }, (_, i) => ({
@@ -326,6 +327,9 @@ try {
   } while (cursor);
   assert.equal(ids.length, 405);
   assert.equal(new Set(ids).size, 405, "Equal timestamps must neither skip nor duplicate records");
+  const archive = (await repository.dashboard("UTC")).archive;
+  assert.equal(archive.total - previousArchive.total, 405);
+  assert.equal(archive.missing - previousArchive.missing, 405);
   if (process.env.I_REMEMBER_TEST_PUBLIC_URL) {
     const base = new URL(process.env.I_REMEMBER_TEST_PUBLIC_URL);
     assert.ok(
@@ -347,7 +351,11 @@ try {
   }
   const search = await service.page(anonymous, { q: `${prefix} cursor page 0`, limit: 10 });
   assert.equal(search.data.length, 1);
+  const previousInventory = await assets.summary();
   for (let i = 0; i < 205; i++) await assets.create({ memoryId: memory.id, url: `/${prefix}/${i}.png`, type: "image/png" });
+  const inventory = await assets.summary();
+  assert.equal(inventory.kinds.image.count - previousInventory.kinds.image.count, 205);
+  assert.equal(inventory.unused, previousInventory.unused);
   let assetCursor,
     assetIds = [];
   do {

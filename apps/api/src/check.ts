@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import sharp from "sharp";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -82,6 +82,37 @@ class MemoryRepo implements MemoryRepository {
       updatedAt: new Date("2026-01-01T00:00:00Z"),
     },
   ];
+
+  async dashboard() {
+    const active = this.memories.filter(
+      (m) => ["NORMAL", "PENDING"].includes(m.status) && m.metadata?.source !== "page",
+    );
+    const live = active.filter((m) => m.status === "NORMAL");
+    const count = (status: string) => this.memories.filter((m) => m.status === status).length;
+    return {
+      totalMemories: this.memories.length,
+      pendingMemories: count("PENDING"),
+      publishedMemories: count("NORMAL"),
+      archivedMemories: count("ARCHIVED"),
+      rejectedMemories: count("REJECTED"),
+      recentActivity: [],
+      archive: {
+        total: active.length,
+        published: live.length,
+        drafts: active.length - live.length,
+        visitors: active.filter((m) => m.metadata?.source === "public-submission").length,
+        opens: active.reduce((sum, m) => sum + m.viewCount, 0),
+        missing: active.filter((m) => !m.memoryDate).length,
+        visibility: {
+          PUBLIC: live.filter((m) => m.visibility === "PUBLIC").length,
+          UNLISTED: live.filter((m) => m.visibility === "UNLISTED").length,
+          PRIVATE: live.filter((m) => m.visibility === "PRIVATE").length,
+        },
+        memoryYears: [],
+        addedYears: [],
+      },
+    };
+  }
 
   async list(query: MemoryListQuery) {
     return this.memories.filter((memory) => {
@@ -408,6 +439,18 @@ class AssetRepo implements AssetRepository {
       createdAt: new Date(),
     },
   ];
+
+  async summary() {
+    const empty = { count: 0, sample: null };
+    return {
+      total: this.assets.length,
+      unused: 0,
+      kinds: {
+        image: { count: this.assets.length, sample: null },
+        video: empty, live: empty, audio: empty, file: empty,
+      },
+    };
+  }
 
   async list(): Promise<AssetRecord[]> {
     return this.assets;
@@ -887,10 +930,18 @@ assert.equal(
 
 const anonymousPending = await json("/api/v1/memories?status=PENDING");
 assert.equal(anonymousPending.response.status, 401);
-for (const filter of ["sort=updated_desc", "submissions=true"]) {
+for (const filter of [
+  "sort=updated_desc", "submissions=true", "submissions=exclude", "active=true",
+  "memoryYear=missing", "memoryYear=2017", "addedYear=2025",
+]) {
   const url = "/api/v1/memories?" + filter;
   assert.equal((await json(url)).response.status, 401);
+  assert.equal((await json("/api/v1/search?q=archive&" + filter)).response.status, 401);
   assert.equal((await json(url, { headers: adminHeaders })).response.status, 200);
+}
+
+for (const filter of ["memoryYear=0000", "memoryYear=2017-03", "addedYear=missing", "addedYear="]) {
+  assert.equal((await json("/api/v1/memories?" + filter, { headers: adminHeaders })).response.status, 400);
 }
 
 const adminPending = await json("/api/v1/memories?status=PENDING", {
@@ -1377,6 +1428,11 @@ assert.equal(dashboard.body.data.totalUsers, 2);
 assert.equal(dashboard.body.data.totalMemories, 3);
 assert.equal(dashboard.body.data.pendingMemories, 0);
 assert.equal(dashboard.body.data.publishedMemories, 3);
+assert.equal(dashboard.body.data.archive.total, 3);
+assert.equal(dashboard.body.data.archive.media.total, 1);
+for (const filter of ["used=true&unused=true", "sort=unrecognized"]) {
+  assert.equal((await json("/api/v1/assets?" + filter, { headers: adminHeaders })).response.status, 400);
+}
 
 const userAuthoredMemory = await json("/api/v1/memories", {
   method: "POST",
@@ -1403,9 +1459,11 @@ assert.equal(uploaded.body.data.memoryId, created.body.data.id);
 const privateImage = await sharp({ create: { width: 40, height: 60, channels: 3, background: "#778899" } })
   .withExif({ IFD0: { Make: "PRIVATE-CAMERA", Artist: "PRIVATE-OWNER" }, IFD2: { DateTimeOriginal: "2020:01:02 03:04:05" } }).jpeg().toBuffer();
 const sanitizedUpload = await json("/api/v1/assets", { method: "POST", headers: adminHeaders,
-  body: JSON.stringify({ key: "privacy.jpg", contentBase64: privateImage.toString("base64"), contentType: "image/jpeg" }) });
+  body: JSON.stringify({ key: "admin/privacy.jpg", contentBase64: privateImage.toString("base64"), contentType: "image/jpeg" }) });
 assert.equal(sanitizedUpload.response.status, 201);
-const sanitizedBytes = storage.bytes.get("privacy.jpg")!;
+const thumbnailUrl = sanitizedUpload.body.data.metadata.thumbnailUrl;
+assert.equal(thumbnailUrl, "/uploads/admin/privacy.jpg?thumbnail=1");
+const sanitizedBytes = storage.bytes.get("admin/privacy.jpg")!;
 assert.doesNotMatch(sanitizedBytes.toString("latin1"), /PRIVATE-CAMERA|PRIVATE-OWNER|2020:01:02/);
 assert.equal((await sharp(sanitizedBytes).metadata()).exif, undefined);
 const invalidImageUpload = await json("/api/v1/assets", { method: "POST", headers: adminHeaders,
@@ -1510,6 +1568,31 @@ try {
   assert.equal(assetHead.headers.get("x-robots-tag"), "noindex, nofollow, noimageindex");
   assert.equal(servedAsset.headers.get("content-type"), "text/plain; charset=utf-8");
   assert.equal(await servedAsset.text(), "served asset");
+
+  await mkdir(join(assetRoot, "admin"));
+  const imagePath = join(assetRoot, "admin", "privacy.jpg");
+  const original = await sharp(privateImage).resize(800, 400).keepExif().toBuffer();
+  await writeFile(imagePath, original);
+  const thumbnail = await fetch(assetBaseUrl + thumbnailUrl);
+  assert.equal(thumbnail.status, 200);
+  assert.equal(thumbnail.headers.get("content-type"), "image/webp");
+  assert.equal(thumbnail.headers.get("x-robots-tag"), "noindex, nofollow, noimageindex");
+  const thumb = await sharp(Buffer.from(await thumbnail.arrayBuffer())).metadata();
+  assert.deepEqual([thumb.width, thumb.height], [360, 180]);
+  assert.equal(thumb.exif, undefined);
+  const originalResponse = await fetch(assetBaseUrl + "/uploads/admin/privacy.jpg");
+  assert.deepEqual(Buffer.from(await originalResponse.arrayBuffer()), original);
+  const head = await fetch(assetBaseUrl + thumbnailUrl, { method: "HEAD" });
+  assert.equal(head.headers.get("content-length"), thumbnail.headers.get("content-length"));
+  assert.equal(await head.text(), "");
+  await symlink(imagePath, join(assetRoot, "admin", "linked.jpg"));
+  await writeFile(join(assetRoot, "admin", "broken.jpg"), "invalid");
+  for (const [name, code] of [["linked.jpg", 403], ["broken.jpg", 415], ["..%2Fprivacy.jpg", 403]]) {
+    const response = await fetch(assetBaseUrl + "/uploads/admin/" + name + "?thumbnail=1");
+    assert.equal(response.status, code);
+  }
+  await rm(imagePath);
+  assert.equal((await fetch(assetBaseUrl + thumbnailUrl)).status, 404);
 
   const traversal = await fetch(`${assetBaseUrl}/uploads/..%2Fsecret.txt`);
   assert.equal(traversal.status, 403);

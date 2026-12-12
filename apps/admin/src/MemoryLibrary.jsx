@@ -1,6 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  ArrowDownWideNarrow,
+  CalendarClock,
+  CalendarDays,
+  CalendarPlus,
+  ChevronDown,
   Ellipsis,
+  Eye,
+  Globe,
+  Link2,
+  LockKeyhole,
+  Pin,
+  Plus,
+  SlidersHorizontal,
+  X,
   FileText,
   Film,
   Image,
@@ -12,31 +25,25 @@ import {
 import { DropdownMenu } from "radix-ui";
 import { Button, Input } from "@i-remember/ui";
 import { memoryDate } from "./dates.js";
-import { mediaKind } from "./MediaWorkspace.jsx";
+import { mediaKind, mediaThumbnailUrl } from "./media-model.js";
 
-const states = { all: "All", pending: "Draft", published: "Published", archived: "Archived" };
-const audience = { PUBLIC: "Public", PRIVATE: "Private", UNLISTED: "Unlisted" };
-const sorts = {
-  newest: "Newest first",
-  updated_desc: "Last edited",
-  views_desc: "Most views",
-  views_asc: "Fewest views",
-};
-const pageSize = 25;
+import { EditorialLayout } from "./EditorialLayout.jsx";
+import { Modal } from "./WorkspaceDialog.jsx";
+import { MemoryDateDialog, dateLabel } from "./MemoryDateDialog.jsx";
+import {
+  audience,
+  states,
+  sorts,
+  memoryFilters,
+  memoryQuery,
+  memoryPin,
+  memoryRequest,
+  pageSize,
+} from "./memory-filters.js";
+import "./memory-library.css";
+
 function countLabel(count, singular, plural = singular + "s") {
   return count + " " + (count === 1 ? singular : plural);
-}
-
-function initialList() {
-  const params = new URLSearchParams(location.search);
-  return {
-    page: Math.min(40001, Math.max(1, parseInt(params.get("page"), 10) || 1)),
-    status: Object.hasOwn(states, params.get("status")) ? params.get("status") : "all",
-    sort: Object.hasOwn(sorts, params.get("sort")) ? params.get("sort") : "newest",
-    long: params.get("long") === "1",
-    visitors: params.get("visitors") === "1",
-    q: params.get("q") || "",
-  };
 }
 
 function Cover({ memory }) {
@@ -46,7 +53,7 @@ function Cover({ memory }) {
     memory.source === "page"
       ? FileText
       : { audio: Music2, video: Film, live: Image, image: Image }[kind] || NotebookPen;
-  const src = kind === "image" || kind === "live" ? asset.url : asset?.metadata?.posterUrl;
+  const src = asset && mediaThumbnailUrl(asset);
   return (
     <span className="memory-thumb" aria-hidden="true">
       <Icon size={18} />
@@ -59,33 +66,6 @@ function Cover({ memory }) {
           onError={(event) => (event.target.hidden = true)}
         />
       )}
-    </span>
-  );
-}
-
-function Title({ memory }) {
-  return (
-    <span className="memory-name">
-      <strong>{memory.title || memory.excerpt}</strong>
-      <small>
-        {memory.source === "page" ? "Page" : memory.author}
-        {memory.attachments.length > 0 &&
-          " · " +
-            (memory.attachments.length > 1
-              ? memory.attachments.length + " files"
-              : mediaKind(memory.attachments[0]))}
-        {memory.excerpt && memory.excerpt !== memory.title && " · " + memory.excerpt}
-      </small>
-    </span>
-  );
-}
-
-function State({ memory }) {
-  const live = memory.status === "published";
-  return (
-    <span className={"memory-state is-" + memory.status}>
-      {states[memory.status] || "Rejected"}
-      {live && <small>{audience[memory.visibility]}</small>}
     </span>
   );
 }
@@ -144,8 +124,318 @@ function Actions({ memory, open, copy }) {
   );
 }
 
-export function MemoryView({ data, editMemory, fetchRows, listContext, locationRef }) {
-  const [list, setList] = useState(initialList);
+const visibilityIcons = { PUBLIC: Globe, UNLISTED: Link2, PRIVATE: LockKeyhole };
+
+function editedLabel(value, timeZone) {
+  const elapsed = Date.now() - Date.parse(value);
+  const minutes = Math.floor(elapsed / 60000);
+  if (minutes >= 0 && minutes < 1) return "just now";
+  if (minutes >= 1 && minutes < 60) return countLabel(minutes, "minute") + " ago";
+  if (minutes >= 60 && minutes < 1440) return countLabel(Math.floor(minutes / 60), "hour") + " ago";
+  if (minutes >= 1440 && minutes < 7 * 1440)
+    return countLabel(Math.floor(minutes / 1440), "day") + " ago";
+  try {
+    return new Date(value).toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      timeZone,
+    });
+  } catch {
+    return memoryDate(value, timeZone);
+  }
+}
+
+function FilterSelect({ value, name, options, onChange }) {
+  const entries = Array.isArray(options) ? options : Object.entries(options);
+  return (
+    <label className="memory-select">
+      <select aria-label={name} value={value} onChange={(event) => onChange(event.target.value)}>
+        {entries.map(([id, label]) => (
+          <option key={id} value={id}>
+            {label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown size={16} aria-hidden="true" />
+    </label>
+  );
+}
+
+function ExtraFilters({ list, onApply, onClose }) {
+  const [active, setActive] = useState(list.active);
+  const [long, setLong] = useState(list.long);
+  const [memoryYear, setMemoryYear] = useState(list.memoryYear);
+  const [addedYear, setAddedYear] = useState(list.addedYear);
+  function apply(event) {
+    event.preventDefault();
+    onApply({
+      active,
+      long,
+      memoryYear,
+      addedYear,
+      ...(active && ["archived", "rejected"].includes(list.status) && { status: "all" }),
+    });
+    onClose();
+  }
+  const missing = memoryYear === "missing";
+  return (
+    <Modal
+      open
+      title="Filters"
+      description="Choose when the memory happened or when it was added."
+      className="editorial-confirm-dialog memory-filter-dialog"
+      onClose={onClose}
+    >
+      <form onSubmit={apply}>
+        <div className="memory-extra-filters">
+          <label className="admin-workspace-field">
+            Memory year
+            <Input
+              inputMode="numeric"
+              pattern="(?!0000)[0-9]{4}"
+              placeholder="Any year"
+              maxLength={4}
+              disabled={missing}
+              value={missing ? "" : memoryYear}
+              onChange={(e) => setMemoryYear(e.target.value)}
+            />
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={missing}
+              onChange={(e) => setMemoryYear(e.target.checked ? "missing" : "")}
+            />{" "}
+            Missing dates
+          </label>
+          <label className="admin-workspace-field">
+            Year added
+            <Input
+              inputMode="numeric"
+              pattern="(?!0000)[0-9]{4}"
+              placeholder="Any year"
+              maxLength={4}
+              value={addedYear}
+              onChange={(e) => setAddedYear(e.target.value)}
+            />
+          </label>
+          <label>
+            <input type="checkbox" checked={long} onChange={(e) => setLong(e.target.checked)} />{" "}
+            Long form
+          </label>
+          <label>
+            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />{" "}
+            Active memories only
+          </label>
+          <p>Active memories include drafts and published memories. Managed pages are excluded.</p>
+        </div>
+        <div className="editorial-confirm">
+          <Button type="button" variant="outline" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit">Apply filters</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function ListFilters({ list, change, pins, togglePin, refresh, pending }) {
+  const [more, setMore] = useState(false);
+  const pin = memoryPin(list);
+  const pinned = pins.some((p) => p.query === pin.query);
+  const { q, status, visibility, visitors, sort, memoryYear, addedYear, long, active } = list;
+  const chips = [
+    [memoryYear === "missing" ? "Missing dates" : memoryYear, { memoryYear: "" }],
+    [addedYear && "Added " + addedYear, { addedYear: "" }],
+    [long && "Long form", { long: false }],
+    [active && "Active memories", { active: false }],
+  ].filter(([label]) => label);
+  return (
+    <>
+      <div className="memory-filter-controls">
+        <label className="admin-workspace-search">
+          <Search size={17} />
+          <Input
+            type="search"
+            aria-label="Search memories"
+            placeholder="Search titles, text or authors"
+            value={q}
+            onChange={(event) => change({ q: event.target.value })}
+          />
+        </label>
+        <FilterSelect
+          value={status}
+          name="Publication status"
+          options={states}
+          onChange={(status) =>
+            change({ status, active: active && !["archived", "rejected"].includes(status) })
+          }
+        />
+        <FilterSelect
+          value={visibility}
+          name="Visibility"
+          options={{ all: "All visibility", ...audience }}
+          onChange={(visibility) => change({ visibility })}
+        />
+        <FilterSelect
+          value={visitors}
+          name="Author type"
+          options={[
+            ["", "All authors"],
+            ["1", "Visitors"],
+            ["0", "Non-visitors"],
+          ]}
+          onChange={(visitors) => change({ visitors })}
+        />
+        <div className="memory-sort">
+          <ArrowDownWideNarrow size={16} aria-hidden="true" />
+          <FilterSelect
+            value={sort}
+            name="Sort memories"
+            options={sorts}
+            onChange={(sort) => change({ sort })}
+          />
+        </div>
+      </div>
+      <div className="memory-filter-actions">
+        {chips.map(([label, patch]) => (
+          <button
+            type="button"
+            key={label}
+            className="memory-filter-chip"
+            aria-label={"Remove " + label + " filter"}
+            onClick={() => change(patch)}
+          >
+            {label === "Missing dates" ? (
+              <CalendarClock size={17} />
+            ) : patch.addedYear === "" || patch.memoryYear === "" ? (
+              <CalendarDays size={17} />
+            ) : null}
+            {label}
+            <X size={15} />
+          </button>
+        ))}
+        {pin.query && (
+          <>
+            <button
+              type="button"
+              aria-pressed={pinned}
+              aria-label={pinned ? "Unpin view" : "Pin view"}
+              onClick={() => togglePin(pin)}
+            >
+              <Pin size={16} />
+              {pinned ? "Pinned" : "Pin view"}
+            </button>
+            <button type="button" onClick={() => change(memoryFilters())}>
+              Clear filters
+            </button>
+          </>
+        )}
+        <button type="button" className="more-memory-filters" onClick={() => setMore(true)}>
+          <SlidersHorizontal size={16} />
+          Filters
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          aria-label="Refresh views"
+          title="Refresh opens, including repeat visits"
+          onClick={refresh}
+        >
+          <RefreshCw size={16} />
+        </button>
+      </div>
+      {more && <ExtraFilters list={list} onApply={change} onClose={() => setMore(false)} />}
+    </>
+  );
+}
+
+function MemoryRow({ memory, timeZone, open, copy, editDate }) {
+  const title = memory.title || memory.excerpt;
+  const isPage = memory.source === "page";
+  const Visibility = memory.status === "published" && visibilityIcons[memory.visibility];
+  const dated = Boolean(memory.memoryDate);
+  return (
+    <div className="archive-row">
+      <button
+        type="button"
+        className="archive-item"
+        data-memory-id={memory.id}
+        onClick={() => open(memory)}
+      >
+        <Cover memory={memory} />
+        <span className="memory-name">
+          <strong>{title}</strong>
+          <small>
+            {isPage
+              ? "Page · "
+              : memory.source === "public-submission"
+                ? memory.author + " · "
+                : ""}
+            Edited{" "}
+            <time dateTime={memory.updatedAt} title={memoryDate(memory.updatedAt, timeZone)}>
+              {editedLabel(memory.updatedAt, timeZone)}
+            </time>
+          </small>
+        </span>
+      </button>
+      {isPage ? (
+        <span className="archive-date">—</span>
+      ) : (
+        <button
+          className="archive-date"
+          type="button"
+          aria-label={(dated ? "Edit date for " : "Add date for ") + title}
+          onClick={() => editDate(memory)}
+        >
+          {dated ? (
+            <>
+              <CalendarDays size={16} />
+              <time dateTime={memory.memoryDate}>{dateLabel(memory.memoryDate)}</time>
+            </>
+          ) : (
+            <>
+              <CalendarPlus size={16} />
+              Add date
+            </>
+          )}
+        </button>
+      )}
+      <span className={"archive-status is-" + memory.status}>{states[memory.status]}</span>
+      <span className="archive-visibility">
+        {Visibility ? (
+          <>
+            <Visibility size={16} />
+            {audience[memory.visibility]}
+          </>
+        ) : (
+          "—"
+        )}
+      </span>
+      <span className="archive-opens" aria-label={countLabel(memory.viewCount, "open")}>
+        <Eye size={15} />
+        {memory.viewCount.toLocaleString()}
+      </span>
+      <Actions memory={memory} open={open} copy={copy} />
+    </div>
+  );
+}
+
+export function MemoryView({
+  data,
+  editMemory,
+  createMemory,
+  fetchRows,
+  saveMemoryDate,
+  memoryPins,
+  toggleMemoryPin,
+  listContext,
+  locationRef,
+}) {
+  const [list, setList] = useState(() => memoryFilters(location.search));
+  const [editDate, setEditDate] = useState(null);
   const [result, setResult] = useState({ rows: [], total: 0 });
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -153,7 +443,7 @@ export function MemoryView({ data, editMemory, fetchRows, listContext, locationR
   const [revision, setRevision] = useState(0);
   const restore = useRef(history.state?.row || null);
   const rows = useRef(null);
-  const { page, sort, q, status, long, visitors } = list;
+  const { page, memoryYear } = list;
   const pageCount = Math.max(1, Math.ceil(result.total / pageSize));
   function change(patch) {
     restore.current = null;
@@ -178,15 +468,8 @@ export function MemoryView({ data, editMemory, fetchRows, listContext, locationR
     }
   }
   useEffect(() => {
-    const { page, sort, q, status, long, visitors } = list;
-    const params = new URLSearchParams();
-    if (q) params.set("q", q);
-    if (page > 1) params.set("page", page);
-    if (status !== "all") params.set("status", status);
-    if (sort !== "newest") params.set("sort", sort);
-    if (long) params.set("long", "1");
-    if (visitors) params.set("visitors", "1");
-    const path = "/admin/memory" + (params.size ? "?" + params : "");
+    const { q, page } = list;
+    const path = "/admin/memory" + memoryQuery(list);
     const state = { route: "memory", row: restore.current };
     history.replaceState(state, "", path);
     locationRef.current = location.href;
@@ -197,18 +480,7 @@ export function MemoryView({ data, editMemory, fetchRows, listContext, locationR
     const timer = setTimeout(
       async () => {
         try {
-          const response = await fetchRows(
-            {
-              status: status === "published" ? "NORMAL" : status.toUpperCase(),
-              q: q.trim(),
-              limit: pageSize,
-              offset: (page - 1) * pageSize,
-              sort,
-              longForm: long,
-              submissions: visitors,
-            },
-            controller.signal,
-          );
+          const response = await fetchRows(memoryRequest(list), controller.signal);
           if (controller.signal.aborted) return;
           const last = Math.max(1, Math.ceil(response.total / pageSize));
           if (page > last) {
@@ -239,196 +511,97 @@ export function MemoryView({ data, editMemory, fetchRows, listContext, locationR
       button.scrollIntoView({ block: "nearest" });
     } else setMessage("This memory is no longer on this page. Your filters are unchanged.");
   }, [result, pending, error]);
+  const total = countLabel(result.total, "memory", "memories");
+  const description = pending
+    ? "Loading…"
+    : error
+      ? "Could not load memories"
+      : total + (memoryYear === "missing" ? " without a date" : "");
   return (
-    <section className="memory-library">
-      <div className="library-tools">
-        <div className="library-states" role="group" aria-label="Publication status">
-          {Object.entries(states).map(([value, label]) => (
-            <button
-              type="button"
-              key={value}
-              aria-pressed={value === status}
-              onClick={() => change({ status: value })}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        <label className="admin-workspace-search">
-          <Search size={16} />
-          <Input
-            type="search"
-            aria-label="Search memories"
-            placeholder="Search memories"
-            value={q}
-            onChange={(event) => change({ q: event.target.value })}
-          />
-        </label>
-      </div>
-      <div className="library-options">
-        <label>
-          <input type="checkbox" checked={long} onChange={() => change({ long: !long })} />
-          Long form
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={visitors}
-            onChange={() => change({ visitors: !visitors })}
-          />
-          Visitors
-        </label>
-        <select
-          aria-label="Sort memories"
-          value={sort}
-          onChange={(e) => change({ sort: e.target.value })}
-        >
-          {Object.entries(sorts).map(([key, label]) => (
-            <option key={key} value={key}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <button
-          type="button"
-          disabled={pending}
-          aria-label="Refresh views"
-          title="Views count opens, including repeat visits"
-          onClick={() => setRevision((x) => x + 1)}
-        >
-          <RefreshCw size={15} />
-        </button>
-      </div>
-      {error && <p role="alert">{error}</p>}
-      {message && (
-        <p className="library-notice" role="status">
-          {message}
-        </p>
-      )}
-      <div ref={rows} inert={pending} aria-busy={pending} className="library-rows">
-        {!error && !pending && !result.rows.length && <p className="p-5">No matching memories.</p>}
-        {result.rows.map((memory) => (
-          <div className="library-row" key={memory.id}>
-            <button
-              type="button"
-              data-memory-id={memory.id}
-              className="library-item"
-              onClick={() => open(memory)}
-            >
-              <Cover memory={memory} />
-              <Title memory={memory} />
-              <State memory={memory} />
-              <span className="memory-time">
-                {memory.memoryDate && (
-                  <time dateTime={memory.memoryDate}>Memory · {memory.memoryDate}</time>
-                )}
-                <small>Edited {memoryDate(memory.updatedAt, data.settings.timezone)}</small>
-              </span>
-              <span className="memory-views">{countLabel(memory.viewCount, "view")}</span>
-            </button>
-            <Actions memory={memory} open={open} copy={copy} />
+    <EditorialLayout
+      title="Memories"
+      description={description}
+      action={
+        <Button type="button" onClick={() => createMemory()}>
+          <Plus size={17} />
+          New memory
+        </Button>
+      }
+    >
+      <section className="memory-library">
+        <ListFilters
+          {...{ list, change, pending }}
+          pins={memoryPins}
+          togglePin={toggleMemoryPin}
+          refresh={() => setRevision((v) => v + 1)}
+        />
+        {error && <p role="alert">{error}</p>}
+        {message && (
+          <p className="library-notice" role="status">
+            {message}
+          </p>
+        )}
+        <div ref={rows} inert={pending} aria-busy={pending} className="archive-rows">
+          <div className="archive-row archive-head" aria-hidden="true">
+            <span>Memory</span>
+            <span>Memory date</span>
+            <span>Status</span>
+            <span>Visibility</span>
+            <span className="archive-opens">Opens</span>
           </div>
-        ))}
-      </div>
-      <div className="library-footer">
-        <span aria-live="polite">
-          {pending
-            ? "Loading…"
-            : countLabel(result.total, "memory", "memories") + " · " + page + " / " + pageCount}
-        </span>
-        <Button
-          variant="outline"
-          disabled={pending || page <= 1}
-          onClick={() => change({ page: page - 1 })}
-        >
-          Previous
-        </Button>
-        <Button
-          variant="outline"
-          disabled={pending || page >= pageCount}
-          onClick={() => change({ page: page + 1 })}
-        >
-          Next
-        </Button>
-      </div>
-    </section>
-  );
-}
-
-const shelves = [
-  [
-    "Continue writing",
-    { status: "PENDING", sort: "updated_desc" },
-    "?status=pending&sort=updated_desc",
-  ],
-  [
-    "Recently edited · Published",
-    { status: "NORMAL", sort: "updated_desc" },
-    "?status=published&sort=updated_desc",
-  ],
-  ["Visitor submissions", { submissions: true }, "?visitors=1"],
-  ["Most viewed", { status: "NORMAL", sort: "views_desc" }, "?status=published&sort=views_desc"],
-];
-
-export function DashboardView({ data, fetchRows, editMemory, openList }) {
-  const [groups, setGroups] = useState([]);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    const controller = new AbortController();
-    Promise.all(shelves.map(([, filter]) => fetchRows({ ...filter, limit: 5 }, controller.signal)))
-      .then((results) => {
-        if (!controller.signal.aborted) setGroups(results);
-      })
-      .catch((cause) => {
-        if (!controller.signal.aborted) setError(cause.message);
-      });
-    return () => controller.abort();
-  }, [fetchRows]);
-  if (error) return <p role="alert">{error}</p>;
-  return (
-    <div className="writing-home">
-      {shelves.map(([label, , query], index) => {
-        const group = groups[index];
-        const items = group?.rows.filter((item) => index !== 3 || item.viewCount).slice(0, 3);
-        return (
-          <section key={label}>
-            <header>
-              <h2>{label}</h2>
-              <button onClick={() => openList(query)}>View all</button>
-            </header>
-            {items?.map((item) => (
-              <button key={item.id} className="shelf-entry" onClick={() => editMemory(item.id)}>
-                <Cover memory={item} />
-                <Title memory={item} />
-                <small>
-                  {index === 3
-                    ? countLabel(item.viewCount, "view")
-                    : memoryDate(
-                        index < 2 ? item.updatedAt : item.createdAt,
-                        data.settings.timezone,
-                      )}
-                </small>
-              </button>
+          {!error && !pending && !result.rows.length && (
+            <p className="p-5">No matching memories.</p>
+          )}
+          {!error &&
+            result.rows.map((memory) => (
+              <MemoryRow
+                key={memory.id}
+                memory={memory}
+                timeZone={data.settings.timezone}
+                open={open}
+                copy={copy}
+                editDate={setEditDate}
+              />
             ))}
-            {!items?.length && (
-              <p>
-                {!group
-                  ? "Loading…"
-                  : [
-                      "No unfinished drafts.",
-                      "No published memories.",
-                      "No visitor submissions.",
-                      "No views yet.",
-                    ][index]}
-              </p>
+        </div>
+        {!error && (
+          <div className="library-footer">
+            <span aria-live="polite">
+              {pending ? "Loading…" : total + " · " + page + " / " + pageCount}
+            </span>
+            {pageCount > 1 && (
+              <>
+                <Button
+                  variant="outline"
+                  disabled={pending || page <= 1}
+                  onClick={() => change({ page: page - 1 })}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={pending || page >= pageCount}
+                  onClick={() => change({ page: page + 1 })}
+                >
+                  Next
+                </Button>
+              </>
             )}
-          </section>
-        );
-      })}
-      <p>
-        {countLabel(data.counts.pendingMemory, "draft")} · {data.counts.publishedMemory} published ·{" "}
-        {countLabel(data.counts.attachments, "file")}
-      </p>
-    </div>
+          </div>
+        )}
+        {editDate && (
+          <MemoryDateDialog
+            value={editDate.memoryDate}
+            title={editDate.title || "Memory date"}
+            onClose={() => setEditDate(null)}
+            onSave={async (date) => {
+              await saveMemoryDate(editDate, date);
+              setMessage(date ? "Memory date saved." : "Memory date cleared.");
+              setRevision((v) => v + 1);
+            }}
+          />
+        )}
+      </section>
+    </EditorialLayout>
   );
 }

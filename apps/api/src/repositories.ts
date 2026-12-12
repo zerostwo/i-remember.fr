@@ -1,3 +1,4 @@
+import type { ArchiveSummary, DashboardSummary } from "@i-remember/types";
 import type {
   AssetCreateInput,
   AssetRecord,
@@ -28,7 +29,11 @@ export type MemoryListQuery = {
   visibility?: "all" | MemoryRecord["visibility"];
   offset?: number;
   sort?: "views_asc" | "views_desc" | "updated_desc";
-  submissions?: boolean;
+  submissions?: boolean | "exclude";
+  active?: boolean;
+  memoryYear?: string;
+  addedYear?: string;
+  timezone?: string;
   longForm?: boolean;
   summary?: boolean;
 };
@@ -40,7 +45,12 @@ export type CommentListQuery = {
   status?: "all" | CommentRecord["status"];
 };
 
+export type MemoryDashboard = Omit<DashboardSummary, "totalUsers" | "archive"> & {
+  archive: Omit<ArchiveSummary, "media">;
+};
+
 export interface MemoryRepository {
+  dashboard(timezone: string): Promise<MemoryDashboard>;
   list(query: MemoryListQuery): Promise<MemoryRecord[]>;
   count(query: MemoryListQuery): Promise<number>;
   get(id: string): Promise<MemoryRecord | null>;
@@ -62,7 +72,10 @@ export interface UserRepository {
 }
 
 export interface PageRepository {
-  list(language?: string, options?: { limit: number; cursor?: string; summary?: boolean }): Promise<PageRecord[]>;
+  list(
+    language?: string,
+    options?: { limit: number; cursor?: string; summary?: boolean },
+  ): Promise<PageRecord[]>;
   get(slug: string, language?: string): Promise<PageRecord | null>;
   create(input: PageInput): Promise<PageRecord>;
   update(slug: string, input: PageUpdateInput, language?: string): Promise<PageRecord>;
@@ -90,6 +103,7 @@ export interface SettingRepository {
 }
 
 export interface AssetRepository {
+  summary(): Promise<ArchiveSummary["media"]>;
   list(limit: number, cursor?: string, query?: AssetListQuery): Promise<AssetRecord[]>;
   count(query?: AssetListQuery): Promise<number>;
   get(id: string): Promise<AssetRecord | null>;
@@ -98,7 +112,13 @@ export interface AssetRepository {
   deleteUnused(id: string, remove: (asset: AssetRecord) => Promise<void>): Promise<void>;
 }
 
-export type AssetListQuery = { q?: string; kind?: string; unused?: boolean };
+export type AssetListQuery = {
+  q?: string;
+  kind?: string;
+  unused?: boolean;
+  used?: boolean;
+  sort?: "created_desc" | "created_asc" | "name_asc";
+};
 
 export interface ReadinessRepository {
   check(): Promise<void>;

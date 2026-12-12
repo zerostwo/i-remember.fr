@@ -23,7 +23,7 @@ try {
   if (!/(?:test|review)/i.test(new URL(url).pathname)) throw new Error("Use a disposable test/review database");
   const env = { ...process.env, DATABASE_URL: url, I_REMEMBER_TEST_DATABASE_URL: url };
   run(process.execPath, [resolve("packages/database/node_modules/prisma/build/index.js"), "migrate", "deploy"], { cwd: resolve("packages/database"), env });
-  for (const script of ["check-postgres-regressions", "check-admin-workspace", "check-media-library"]) run(process.execPath, [`scripts/${script}.mjs`], { cwd: root, env });
+  for (const script of ["check-archive", "check-postgres-regressions", "check-admin-workspace", "check-media-library"]) run(process.execPath, [`scripts/${script}.mjs`], { cwd: root, env });
 } finally {
   if (running) run(join(bin, "pg_ctl"), ["-D", join(temporary, "pg"), "-m", "fast", "-w", "stop"]);
   rmSync(temporary, { recursive: true, force: true });

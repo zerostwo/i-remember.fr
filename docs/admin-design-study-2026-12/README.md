@@ -2,7 +2,7 @@
 
 [View the frames](index.html) · [Editable design](songqi-admin.fig)
 
-This is a proposal for owner review. The frames use sample values, titles and photos. They contain no exports of private memories. The frame viewer switches between static designs. Public pages and the production admin remain unchanged.
+The owner approved these frames for implementation on December 12, 2026. The frames use sample values, titles and photos. They contain no exports of private memories. The frame viewer switches between static designs. For screenshots of the working admin, see the [project README](../../README.md#manage-your-archive).
 
 ## Three ways through the archive
 
@@ -34,7 +34,7 @@ Aggregate the entire eligible collection on the server. A first page of results 
 
 ## Design sources
 
-The [approved V2](https://www.figma.com/design/cFsmOQaPKot04xwNci0vyt/?node-id=18-60), the [November study](../admin-design-study-2026-11.html) and the current editorial controls informed the proposal. The eye mark comes from the site's existing artwork. Type uses Inter and Lora. The design file contains editable text, groups and geometry, with embedded images for photos, icons and the visibility ring. Frames are exported from a local OpenPencil readback. Native Figma import has not been verified.
+The [approved V2](https://www.figma.com/design/cFsmOQaPKot04xwNci0vyt/?node-id=18-60), the [November study](../admin-design-study-2026-11.html) and the current editorial controls informed the design. The eye mark comes from the site's existing artwork. Type uses Inter and Lora. The design file contains editable text, groups and geometry, with embedded images for photos, icons and the visibility ring. Frames are exported from a local OpenPencil readback. Native Figma import has not been verified.
 
 [Lucide icons](https://lucide.dev/) · [License](lucide-license.txt)
 

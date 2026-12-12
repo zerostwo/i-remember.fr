@@ -41,7 +41,10 @@ export interface AssetUpload {
 
 export interface Asset {
   id: string;
-  memoryId: string;
+  memoryId?: string;
+  usageCount?: number;
+  usageTitle?: string | null;
+  canDelete?: boolean;
   url: string;
   type: string;
   metadata?: Record<string, unknown> | null;
@@ -85,7 +88,33 @@ export interface Memory {
   updatedAt: string;
 }
 
+export interface ArchiveYear {
+  year: number;
+  published: number;
+  drafts: number;
+}
+
+export type MediaKind = "image" | "live" | "video" | "audio" | "file";
+
+export interface ArchiveSummary {
+  total: number;
+  published: number;
+  drafts: number;
+  visitors: number;
+  opens: number;
+  missing: number;
+  visibility: Record<Visibility, number>;
+  memoryYears: ArchiveYear[];
+  addedYears: ArchiveYear[];
+  media: {
+    total: number;
+    unused: number;
+    kinds: Record<MediaKind, { count: number; sample: Asset | null }>;
+  };
+}
+
 export interface DashboardSummary {
+  archive: ArchiveSummary;
   totalMemories: number;
   pendingMemories: number;
   publishedMemories: number;

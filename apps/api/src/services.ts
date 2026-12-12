@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { access, readdir, readFile, stat } from "node:fs/promises";
-import { mediaIdentity, mediaStorageKey } from "./media.js";
+import { adminMediaMetadata, mediaIdentity, mediaStorageKey } from "./media.js";
 import sharp from "sharp";
 import { createLocalStorage, type StorageAdapter } from "@i-remember/storage";
 import type {
@@ -207,26 +207,25 @@ export class MemoryService {
     return await this.memories.random([current, ...seen].filter(Boolean)) || await this.memories.random([current].filter(Boolean));
   }
 
-  async list(principal: Principal, query: MemoryListQuery) {
+  private async authorizedQuery(principal: Principal, query: MemoryListQuery) {
     if (
-      query.submissions || query.sort === "updated_desc" ||
+      query.active || query.memoryYear || query.addedYear || query.submissions || query.sort === "updated_desc" ||
       (query.status && query.status !== "NORMAL") ||
       (query.visibility && query.visibility !== "PUBLIC")
     ) {
       requireRole(principal, ["ADMIN"]);
     }
-    const memories = await this.memories.list(query);
+    if (!query.addedYear) return query;
+    return { ...query, timezone: (await this.runtimeSettings.current()).timezone };
+  }
+
+  async list(principal: Principal, query: MemoryListQuery) {
+    const memories = await this.memories.list(await this.authorizedQuery(principal, query));
     return principal.role === "ANONYMOUS" ? memories.filter(isRealPublicMemory) : memories;
   }
 
   async page(principal: Principal, query: MemoryListQuery) {
-    if (
-      query.submissions || query.sort === "updated_desc" ||
-      (query.status && query.status !== "NORMAL") ||
-      (query.visibility && query.visibility !== "PUBLIC")
-    ) {
-      requireRole(principal, ["ADMIN"]);
-    }
+    query = await this.authorizedQuery(principal, query);
     const limit = Math.min(query.limit || 100, 200);
     const [rows, total] = await Promise.all([
       this.memories.list({ ...query, limit: limit + 1 }),
@@ -685,42 +684,18 @@ export class DashboardService {
   constructor(
     private readonly memories: MemoryRepository,
     private readonly users: UserRepository,
+    private readonly assets: AssetRepository,
+    private readonly settings: RuntimeSettingsService,
   ) {}
 
   async summary(principal: Principal) {
     requireRole(principal, ["ADMIN"]);
-    const [
-      totalMemories,
-      pendingMemories,
-      publishedMemories,
-      archivedMemories,
-      rejectedMemories,
-      totalUsers,
-      recentMemories,
-    ] = await Promise.all([
-      this.memories.count({ status: "all", visibility: "all" }),
-      this.memories.count({ status: "PENDING", visibility: "all" }),
-      this.memories.count({ status: "NORMAL", visibility: "all" }),
-      this.memories.count({ status: "ARCHIVED", visibility: "all" }),
-      this.memories.count({ status: "REJECTED", visibility: "all" }),
+    const [{ archive, ...totals }, totalUsers, media] = await Promise.all([
+      this.settings.current().then(({ timezone }) => this.memories.dashboard(timezone)),
       this.users.count(),
-      this.memories.list({ status: "all", visibility: "all", limit: 5 }),
+      this.assets.summary(),
     ]);
-
-    return {
-      totalMemories,
-      pendingMemories,
-      publishedMemories,
-      archivedMemories,
-      rejectedMemories,
-      totalUsers,
-      recentActivity: recentMemories.map((memory) => ({
-        id: memory.publicId,
-        title: memory.title,
-        status: memory.status,
-        createdAt: memory.createdAt.toISOString(),
-      })),
-    };
+    return { ...totals, totalUsers, archive: { ...archive, media } };
   }
 }
 
@@ -827,7 +802,7 @@ export class AssetService {
       memoryId: record?.memoryId,
       url,
       type: input.contentType || "application/octet-stream",
-      metadata: input.metadata,
+      metadata: adminMediaMetadata({ url, type: input.contentType, metadata: input.metadata }),
     };
   }
 

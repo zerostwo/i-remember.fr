@@ -1,6 +1,32 @@
 import assert from "node:assert/strict";
 import { appendV1Attachment, syncV1Memory, v1MemoryPayload } from "./v1-memory.js";
 import { collectPages } from "./pagination.js";
+import { memoryFilters, memoryPin, memoryQuery, memoryRequest } from "./memory-filters.js";
+
+const drilldown = memoryFilters(
+  "?active=1&status=published&memoryYear=2018&addedYear=2026&visibility=private&visitors=0&sort=views_desc&page=3&long=1&q=晴天",
+);
+assert.deepEqual(memoryFilters(memoryQuery(drilldown)), drilldown);
+assert.deepEqual(memoryRequest(drilldown), {
+  active: true,
+  status: "NORMAL",
+  memoryYear: "2018",
+  addedYear: "2026",
+  visibility: "PRIVATE",
+  submissions: "exclude",
+  sort: "views_desc",
+  limit: 25,
+  offset: 50,
+  longForm: true,
+  q: "晴天",
+});
+assert.deepEqual(memoryFilters(memoryPin(drilldown).query), { ...drilldown, page: 1 });
+const missingDates = "?active=1&memoryYear=missing&sort=updated_desc";
+assert.deepEqual(memoryPin(memoryFilters(missingDates)), { query: missingDates, label: "Missing dates" });
+assert.equal(memoryRequest(memoryFilters("?visitors=1")).submissions, "true");
+assert.equal(memoryRequest(memoryFilters("?active=1&status=pending")).status, "PENDING");
+assert.equal(memoryFilters("?active=1&status=archived").active, false);
+assert.equal(memoryQuery(memoryFilters("?memoryYear=0000&addedYear=bad&status=bogus&page=-2")), "");
 const id = "m11111111111111111111";
 const attachments = [
   { id: "asset-png", url: "/a.png", type: "image/png", metadata: { caption: "First" } },
