@@ -1,3 +1,4 @@
+import "./check-traffic-visit.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
@@ -127,6 +128,71 @@ try {
   assert.equal((await report("&kind=open&ip=" + ip)).rows[0].path, "/memory/Example");
   assert.equal((await report("&dimension=countries&value=US")).events, 33);
   assert.equal((await report("&dimension=countries&value=CA")).events, 0);
+  const bots = await report("&view=sessions&category=ai&days=all");
+  assert.equal(bots.events, 2);
+  assert.ok(bots.rows.every((row) => row.visibleMs === null && row.steps === 1));
+  assert.equal((await report("&view=sessions&session=" + bots.rows[0].id)).rows[0].action, "page");
+  const sessionId = randomUUID();
+  const documentId = randomUUID();
+  await db.trafficEvent.create({
+    data: {
+      ...sample("/?utm_campaign=" + campaign),
+      documentId,
+      at: new Date(Date.now() - 60000),
+    },
+  });
+  const visits = [
+    ["/", "entry", 0, 5500],
+    ["/memory/Example", "galaxy", 6000, 4000],
+    ["/", "close", 11000, 3000],
+    ["/memory/Second", "search", 14000, 1500],
+  ].map(([path, action, offset, visibleMs]) => ({
+    id: randomUUID(),
+    sessionId,
+    documentId,
+    path,
+    action,
+    offset,
+    visibleMs,
+  }));
+  const post = async (visit, origin = new URL(base).origin) =>
+    (
+      await fetch(base + "/visit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", origin },
+        body: JSON.stringify(visit),
+      })
+    ).status;
+  assert.equal(await post(visits[0], "https://other.example.test"), 403);
+  assert.equal(await post({ ...visits[0], path: "/admin/traffic" }), 400);
+  assert.equal(await post({ ...visits[0], path: "/?private=yes" }), 400);
+  assert.equal(await post({ ...visits[1], documentId: randomUUID() }), 200);
+  assert.equal((await report("&view=sessions&session=" + sessionId)).rows.length, 0);
+  await db.trafficEvent.create({ data: { ...open, visitId: visits[1].id } });
+  for (const visit of visits) assert.equal(await post(visit), 200);
+  assert.equal(await post({ ...visits[1], visibleMs: 3000 }), 200);
+  const detail = await report("&view=sessions&session=" + sessionId);
+  assert.deepEqual(
+    detail.rows.map(({ path, action, visibleMs }) => [path, action, visibleMs]),
+    visits.map(({ path, action, visibleMs }) => [path, action, visibleMs]),
+  );
+  assert.equal(new Date(detail.rows[1].at) - new Date(detail.rows[0].at), 6000);
+  const matching = await report("&view=sessions&days=all");
+  assert.equal(matching.events, 4);
+  assert.equal(matching.rows.find((r) => r.id === sessionId).visibleMs, 14000);
+  assert.equal(
+    matching.rows.find((r) => r.id.startsWith("r") && r.category === "browser").steps,
+    32,
+  );
+  const search = await fetch(base + "?view=sessions&q=memory%2FSecond", { headers: admin });
+  assert.equal((await search.json()).data.rows.find((r) => r.id === sessionId).steps, 4);
+  const newSession = randomUUID();
+  assert.equal(
+    await post({ ...visits[3], action: "resume", id: randomUUID(), sessionId: newSession }),
+    200,
+  );
+  assert.equal((await report("&view=sessions&days=all")).events, 5);
+  assert.equal((await fetch(base + "?view=sessions&session=" + sessionId)).status, 401);
   console.log("Traffic recording, privacy, admin access and reporting passed.");
 } finally {
   server.close();

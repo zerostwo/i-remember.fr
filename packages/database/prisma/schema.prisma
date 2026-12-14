@@ -269,8 +269,28 @@ model TrafficEvent {
   browser    String
   os         String
   userAgent  String   @map("user_agent")
+  documentId String?  @map("document_id") @unique @db.Uuid
+  visitId    String?  @map("visit_id") @db.Uuid
+  visits     TrafficVisit[]
 
   @@index([at, id])
   @@index([ip, at])
   @@map("traffic_events")
+}
+
+model TrafficVisit {
+  id          String @id @db.Uuid
+  documentId  String @map("document_id") @db.Uuid
+  sessionId   String @map("session_id") @db.Uuid
+  path        String
+  action      String
+  at          DateTime @db.Timestamptz(3)
+  visibleMs   Int @map("visible_ms")
+  updatedAt   DateTime @map("updated_at") @db.Timestamptz(3)
+  document    TrafficEvent @relation(fields: [documentId], references: [documentId], onDelete: Cascade)
+
+  @@index([sessionId, at])
+  @@index([documentId])
+  @@index([at])
+  @@map("traffic_visits")
 }

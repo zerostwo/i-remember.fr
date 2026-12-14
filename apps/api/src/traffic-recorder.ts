@@ -1,5 +1,6 @@
 import { getPrismaClient } from "@i-remember/database";
 import type { IncomingMessage } from "node:http";
+import { validTrafficId } from "./traffic-visit.js";
 import { isIP } from "node:net";
 
 const ai = [
@@ -193,7 +194,10 @@ export function trafficEvent(req: Request, status: number, ip: string, trustLoca
 
 export function startTrafficRecorder() {
   const db = getPrismaClient();
-  const queue: NonNullable<ReturnType<typeof trafficEvent>>[] = [];
+  const queue: (NonNullable<ReturnType<typeof trafficEvent>> & {
+    documentId?: string;
+    visitId?: string;
+  })[] = [];
   let writing = false;
   let lastWarning = 0;
   function warn() {
@@ -214,11 +218,23 @@ export function startTrafficRecorder() {
     }
   }
   setInterval(flush, 250).unref();
-  return (req: Request, status: number, ip: string, trustLocation: boolean) => {
+  return (
+    req: Request,
+    status: number,
+    ip: string,
+    trustLocation: boolean,
+    documentId?: string,
+  ) => {
     try {
       const event = trafficEvent(req, status, ip, trustLocation);
       if (!event) return;
-      if (queue.length < 1000) queue.push(event);
+      const visit = req.headers["x-memory-visit"];
+      if (queue.length < 1000)
+        queue.push({
+          ...event,
+          documentId: event.kind === "page" && status === 200 ? documentId : undefined,
+          visitId: event.kind === "open" && validTrafficId(visit) ? visit : undefined,
+        });
       else warn();
     } catch {
       warn();

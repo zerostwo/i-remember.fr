@@ -32,7 +32,7 @@
     animation = panel.animate(frames, { duration: duration, easing: "ease-out", fill: "forwards" });
     await animation.finished;
   }
-  async function next(direction, axis) {
+  async function next(direction, axis, action) {
     var vertical = axis === "vertical";
     function offset(distance) { return vertical ? "0 " + distance + "px" : distance + "px 0"; }
     if (busy || !available()) return;
@@ -59,6 +59,7 @@
       await transition([{ opacity: 1, translate: "0 0" }, { opacity: 0, translate: offset(-direction * 48) }], 170);
       if (request !== sequence || current !== from || !available()) return;
       if (animation) animation.cancel();
+      if (window.SongqiVisits) window.SongqiVisits.next(action || (vertical ? "swipe" : "arrow"));
       window.__REVIVAL_REPLACE_MEMORY__(post);
       panel.scrollTop = 0;
       await transition([{ opacity: 0, translate: offset(direction * 48) }, { opacity: 1, translate: "0 0" }], 260);
@@ -111,7 +112,7 @@
     root.addEventListener("click", function (event) { if (Date.now() < suppressClickUntil) { event.preventDefault(); event.stopImmediatePropagation(); } }, true);
     root.addEventListener("keydown", function (event) {
       if (!available() || event.target.closest("input,textarea,[contenteditable=true]")) return;
-      if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); next(event.key === "ArrowDown" ? 1 : -1, "vertical"); }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); next(event.key === "ArrowDown" ? 1 : -1, "vertical", "keyboard"); }
     });
   }
   function opened(post) {
@@ -137,10 +138,11 @@
     });
     entry = attribution.toString();
   } catch (error) { /* View reporting still works without attribution. */ }
-  function recordView(id) {
+  function recordView(id, action) {
+    var visit = window.SongqiVisits && window.SongqiVisits.memory(id, action);
     // Count displayed memory opens, never prefetches or individual photo changes.
-    fetch("/api/v1/memories/" + encodeURIComponent(id) + "/view", { method: "POST", headers: { "Content-Type": "application/json", "X-Memory-Entry": entry }, body: "{}", keepalive: true }).catch(function () {});
+    fetch("/api/v1/memories/" + encodeURIComponent(id) + "/view", { method: "POST", headers: { "Content-Type": "application/json", "X-Memory-Entry": entry, "X-Memory-Visit": visit || "" }, body: "{}", keepalive: true }).catch(function () {});
   }
-  function closed() { cancel(); current = ""; syncPresentation(); if (status) status.textContent = ""; }
+  function closed() { if (current && window.SongqiVisits) window.SongqiVisits.home(); cancel(); current = ""; syncPresentation(); if (status) status.textContent = ""; }
   window.SongqiMemoryNavigation = { opened: opened, closed: closed, recordView: recordView, next: next, swipeDirection: swipeDirection };
 }());

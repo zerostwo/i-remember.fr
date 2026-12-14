@@ -866,6 +866,7 @@
   }
 
   function showSearchFeedback(query, payload, failed, paging) {
+    if (window.SongqiVisits) window.SongqiVisits.search(Boolean(query));
     currentSearch = query ? { query: query, payload: payload, paging: paging } : null;
     var host = document.body;
     if (!host) return;
@@ -2064,7 +2065,7 @@
       if (fromFooter) {
         window.history.pushState({ footerPage: true }, "", path);
       }
-      if (id !== openPageId) window.SongqiMemoryNavigation.recordView(id);
+      if (id !== openPageId) window.SongqiMemoryNavigation.recordView(id, fromFooter ? "menu" : undefined);
       openPageId = id;
     }
     if (!memory) return;
@@ -2107,6 +2108,7 @@
 
   function closeMenuMemory(fromHistory) {
     var pageId = openPageId;
+    if (pageId && window.SongqiVisits) window.SongqiVisits.home(fromHistory ? "history" : "close");
     openPageId = "";
     ++menuNavigationSequence;
     var overlay = document.querySelector(".revival-menu-memory");

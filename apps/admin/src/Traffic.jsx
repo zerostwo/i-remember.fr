@@ -3,6 +3,7 @@ import { Bot, ChevronDown, Eye, FileText, Globe, RefreshCw, Search, X } from "lu
 import { Button } from "@i-remember/ui";
 import { EditorialLayout } from "./EditorialLayout.jsx";
 import "./traffic.css";
+import { TrafficSessions, trafficZone as timezone } from "./TrafficSessions.jsx";
 
 const categories = {
   browser: "Browser",
@@ -132,7 +133,15 @@ function Event({ row, timezone, onIp, onSource }) {
   );
 }
 
-export default function Traffic({ request, timezone }) {
+export default function Traffic({ request }) {
+  const [view, setView] = useState("sessions");
+  const sessions = view === "sessions";
+  function switchView(next) {
+    if (next === view) return;
+    setView(next);
+    setData(null);
+    change({ kind: "", dimension: "", value: "" });
+  }
   const [filters, setFilters] = useState(defaults);
   const [search, setSearch] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -148,7 +157,7 @@ export default function Traffic({ request, timezone }) {
     const { signal } = controller;
     setBusy(true);
     setError("");
-    request("/api/v1/traffic?" + new URLSearchParams(filters), { signal })
+    request("/api/v1/traffic?" + new URLSearchParams({ ...filters, view }), { signal })
       .then((result) => {
         if (!signal.aborted) setData(result);
       })
@@ -159,7 +168,7 @@ export default function Traffic({ request, timezone }) {
         if (!signal.aborted) setBusy(false);
       });
     return () => controller.abort();
-  }, [request, filters, refresh]);
+  }, [request, filters, refresh, view]);
 
   const select = (key, label, choices) => (
     <select
@@ -181,7 +190,7 @@ export default function Traffic({ request, timezone }) {
   return (
     <EditorialLayout
       title="Traffic"
-      description="Public requests and memory opens recorded at the origin."
+      description="Explore visits and page history in Los Angeles time."
       action={
         <>
           {select("days", "Time range", {
@@ -202,9 +211,17 @@ export default function Traffic({ request, timezone }) {
       }
     >
       <div className="traffic" aria-busy={busy}>
+        <div className="traffic-tabs" role="group" aria-label="Traffic view">
+          <button aria-pressed={sessions} onClick={() => switchView("sessions")}>
+            Sessions
+          </button>
+          <button aria-pressed={!sessions} onClick={() => switchView("requests")}>
+            Requests
+          </button>
+        </div>
         {error && <p role="alert">{error}</p>}
         {data && !data.enabled && <p>Traffic recording is disabled.</p>}
-        {data && !error && (
+        {!sessions && data && !error && (
           <>
             <div className="traffic-metrics">
               {[
@@ -249,7 +266,9 @@ export default function Traffic({ request, timezone }) {
             <input
               aria-label="Search traffic"
               type="search"
-              placeholder="IP, path, source or client"
+              placeholder={
+                sessions ? "Search IP, source, client or page" : "IP, path, source or client"
+              }
               maxLength={100}
               value={search}
               onChange={(e) => {
@@ -262,7 +281,7 @@ export default function Traffic({ request, timezone }) {
             </button>
           </label>
           {select("category", "Client type", { "": "All clients", ...categories })}
-          {select("kind", "Event type", { "": "All events", ...kinds })}
+          {!sessions && select("kind", "Event type", { "": "All events", ...kinds })}
           {active && (
             <button type="button" onClick={() => change(clear)}>
               <X size={15} />
@@ -287,36 +306,50 @@ export default function Traffic({ request, timezone }) {
           <>
             <header>
               <h2>
-                {format(data.events)} {data.events === 1 ? "event" : "events"}
+                {format(data.events)} {sessions ? "session" : "event"}
+                {data.events === 1 ? "" : "s"}
               </h2>
-              <span>{timezone || "Local time"}</span>
+              <span>Los Angeles · Pacific time</span>
             </header>
-            <div className="traffic-list" key={JSON.stringify(filters)}>
-              {data.rows.length ? (
-                <>
-                  <div className="traffic-labels">
-                    <span>Time</span>
-                    <span>Client</span>
-                    <span>IP & location</span>
-                    <span>Source</span>
-                    <span>Destination</span>
-                  </div>
-                  {data.rows.map((row) => (
-                    <Event
-                      key={row.id}
-                      row={row}
-                      timezone={timezone}
-                      onIp={(ip) => change({ ...defaults, days: "all", ip })}
-                      onSource={(value) =>
-                        change({ ...defaults, days: "all", dimension: "sources", value })
-                      }
-                    />
-                  ))}
-                </>
-              ) : (
-                <p>{active ? "No matching activity." : "No activity recorded in this period."}</p>
-              )}
-            </div>
+            {sessions && data.rows.length ? (
+              <TrafficSessions
+                key={JSON.stringify(filters)}
+                rows={data.rows}
+                request={request}
+                refresh={refresh}
+                onIp={(ip) => change({ ...defaults, days: "all", ip })}
+                onSource={(value) =>
+                  change({ ...defaults, days: "all", dimension: "sources", value })
+                }
+              />
+            ) : (
+              <div className="traffic-list" key={JSON.stringify(filters)}>
+                {data.rows.length ? (
+                  <>
+                    <div className="traffic-labels">
+                      <span>Time</span>
+                      <span>Client</span>
+                      <span>IP & location</span>
+                      <span>Source</span>
+                      <span>Destination</span>
+                    </div>
+                    {data.rows.map((row) => (
+                      <Event
+                        key={row.id}
+                        row={row}
+                        timezone={timezone}
+                        onIp={(ip) => change({ ...defaults, days: "all", ip })}
+                        onSource={(value) =>
+                          change({ ...defaults, days: "all", dimension: "sources", value })
+                        }
+                      />
+                    ))}
+                  </>
+                ) : (
+                  <p>{active ? "No matching activity." : "No activity recorded in this period."}</p>
+                )}
+              </div>
+            )}
             {(pages > 1 || filters.page > 1) && (
               <footer>
                 <Button
@@ -340,11 +373,19 @@ export default function Traffic({ request, timezone }) {
             )}
           </>
         )}
-        <p>
-          Records are kept indefinitely. Page loads count successful GET requests. Memory opens are
-          reported separately by the site. Client labels come from user agents and can be imitated.
-          An IP address can be shared.
-        </p>
+        {sessions ? (
+          <p>
+            Sessions follow a browser tab and restart after 30 minutes away. Visible time pauses in
+            the background. A dash means the client did not report a duration. Requests without
+            timing are grouped by IP and user agent.
+          </p>
+        ) : (
+          <p>
+            Records are kept indefinitely. Page loads count successful GET requests. Memory opens
+            are reported separately by the site. Client labels come from user agents and can be
+            imitated. An IP address can be shared.
+          </p>
+        )}
       </div>
     </EditorialLayout>
   );

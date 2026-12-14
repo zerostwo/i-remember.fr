@@ -26,10 +26,13 @@ changes** to update a published entry.
 
 ### Inspect traffic
 
-**Traffic** shows public requests received by the web server, including AI
-clients that never execute JavaScript. Filter by client, event or time range.
-Expand a row to see the source and request details or review activity from
-the same IP. Browser labels and IP addresses cannot identify a person.
+**Traffic → Sessions** shows visits in Los Angeles time. Expand a session to
+see the entry source, each page or memory, how the visitor got there, and
+how long the tab was visible on that page. Search by title or path to find
+the full journey. A dash means the duration is unknown.
+
+**Requests** keeps the original server log, including AI clients that never
+execute JavaScript. Browser labels and IP addresses cannot identify a person.
 Memory opens are separate events and should not be added to page loads.
 
 Choose **All time** or expand a row to see all activity from that source or IP.

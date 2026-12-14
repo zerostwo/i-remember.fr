@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Expand a Traffic session to follow pages, memory opens, returns and time
+  visible per step. Search by memory title and review events in Los Angeles time.
+
 - Inspect origin traffic by IP, client, source and location in the admin.
   Separate AI requests, page loads and reported memory opens. Review all activity from a source
   or IP. Records include full IPs and have no automatic expiry. Review proxy and privacy settings before deploying.

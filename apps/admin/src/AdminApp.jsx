@@ -1842,7 +1842,7 @@ function LoadingState() {
 function AdminRoute(props) {
   switch (props.route) {
     case "traffic":
-      return <Traffic request={v1Api} timezone={props.data.settings.timezone} />;
+      return <Traffic request={v1Api} />;
     case "memory":
       return <MemoryView key={props.newDraftVersion} {...props} />;
     case "memory-editor":

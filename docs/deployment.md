@@ -130,6 +130,20 @@ to include older records. Memory opens carry the original document’s
 referring origin and campaign labels across in-page navigation. Review the visitor notice at
 `/legal` before deployment.
 
+**Sessions** uses a random session ID in tab storage. A new session begins
+after 30 minutes away. The public page reports navigation and cumulative
+visible time on transitions, when hidden and every 15 seconds while visible.
+The final interval can be lost if the browser exits abruptly. Timing indicates
+visibility only. The script sends paths and navigation types and omits
+search text, form values and link queries. Keep public HTML uncached because
+each response carries its own document ID. Run the included database migration
+before enabling this release.
+
+Older requests and clients without timing reports are grouped by IP and
+user agent with a 30-minute gap. Grouping is approximate and cannot establish
+who used a shared address. Resource requests remain in **Requests** only.
+Traffic uses `America/Los_Angeles` for display independently of the site time zone.
+
 By default IPs come from the web listener's socket. Behind a proxy this can
 be the proxy address. Follow the trusted forwarding setup above before using
 visitor IPs. For location data, enable Cloudflare’s

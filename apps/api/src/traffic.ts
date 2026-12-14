@@ -1,3 +1,4 @@
+import { sessions } from "./traffic-sessions.js";
 import { isIP } from "node:net";
 import { getPrismaClient, Prisma } from "@i-remember/database";
 import { authenticate, requireRole } from "./auth.js";
@@ -32,6 +33,8 @@ export async function trafficReport({ req, url }: RequestContext) {
     (q && q.length > 100)
   )
     throw new ApiError(400, "Invalid traffic filters", "invalid_filter");
+
+  if (params.get("view") === "sessions") return sessions(params, days, page, pageSize);
 
   const until = new Date();
   const filters = [Prisma.sql`at < ${until}`];

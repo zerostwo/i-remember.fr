@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { lookup } from "node:dns/promises";
 import { createServer } from "node:http";
@@ -304,7 +305,8 @@ const server = createServer((req, res) => {
       : "";
     const trusted = Boolean(cf && isIP(cf));
     const ip = trusted ? cf : normalizedAddress(trustedForwardedAddress(req) || req.socket.remoteAddress);
-    res.once("finish", () => recordTraffic(req, res.statusCode, ip, trusted));
+    if (req.method === "GET" && !req.headers.authorization) res.trafficDocument = randomUUID();
+    res.once("finish", () => recordTraffic(req, res.statusCode, ip, trusted, res.trafficDocument));
   }
   const target = apiProxyTarget(req);
   if (target) {

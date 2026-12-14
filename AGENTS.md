@@ -459,3 +459,8 @@ Current backend/product decisions:
 - Owner clarification on 2026-12-14: keep traffic records indefinitely by
   default. Allow the owner to trace which memories were requested or opened
   and when, by source or IP, including browsing within the galaxy.
+
+- Owner feedback on 2026-12-14: make Traffic session-first, with a clear
+  chronological path from the homepage into memories and back, navigation
+  actions and visible time per page. Show analytics timestamps in Los Angeles
+  time, including daylight saving transitions. Keep the raw request log available.

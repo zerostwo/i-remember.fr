@@ -12,6 +12,8 @@ const globalForPrisma = globalThis as unknown as {
 
 export function createPrismaClient(): PrismaClientInstance {
   const adapter = new PrismaPg({
+    // Keep PostgreSQL and Prisma on the same UTC clock for timestamptz I/O.
+    options: "-c timezone=UTC",
     connectionString:
       process.env.DATABASE_URL ||
       "postgresql://i_remember:i_remember@localhost:5432/i_remember?schema=public",

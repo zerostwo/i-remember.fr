@@ -375,7 +375,11 @@ function sendStatus(res, statusCode, message) {
   res.end(message);
 }
 
-function sendHtml(res, html, { tracking = null } = {}) {
+function sendHtml(res, html, { tracking = null, publicPage = false } = {}) {
+  if (publicPage && res.trafficDocument) {
+    const script = versionPublicAssets(`<script src="/js/traffic-visit.js" data-document="${res.trafficDocument}"></script>`);
+    html = html.replace("</head>", () => script + "</head>");
+  }
   res.statusCode = 200;
   setSecurityHeaders(res, { html: true, tracking });
   res.setHeader("Cache-Control", "no-store");
@@ -1816,7 +1820,7 @@ async function handleRequest(backend, req, res, next, options = {}) {
     if (legalPageRequested(pathname)) {
       const language = languageFromRequest(url, pathname, defaultLanguage);
       const template = readFileSync(legalHtmlUrl, "utf8").replace('<html lang="en">', `<html lang="${language}">`);
-      sendHtml(res, renderTerms(template, language, siteSettings));
+      sendHtml(res, renderTerms(template, language, siteSettings), { publicPage: true });
       return;
     }
 
@@ -1869,7 +1873,7 @@ async function handleRequest(backend, req, res, next, options = {}) {
           memoryLanguage,
           siteSettings,
         ),
-        { tracking: siteSettings.tracking },
+        { tracking: siteSettings.tracking, publicPage: true },
       );
       return;
     }
@@ -1886,7 +1890,7 @@ async function handleRequest(backend, req, res, next, options = {}) {
           memoryLanguage,
           siteSettings,
         ),
-        { tracking: siteSettings.tracking },
+        { tracking: siteSettings.tracking, publicPage: true },
       );
       return;
     }
