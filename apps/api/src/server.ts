@@ -1,4 +1,3 @@
-import { startTrafficRetention } from "./traffic-recorder.js";
 import { createServer } from "node:http";
 import { createApiV1Middleware } from "./index.js";
 import { serveLocalAsset } from "./static-assets.js";
@@ -16,7 +15,6 @@ function boundedEnvironmentInteger(
 const host = process.env.API_HOST || process.env.HOST || "127.0.0.1";
 const port = boundedEnvironmentInteger(process.env.API_PORT ? "API_PORT" : "PORT", 7892, 1, 65_535);
 const api = createApiV1Middleware();
-startTrafficRetention();
 
 const server = createServer(
   {

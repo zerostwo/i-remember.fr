@@ -32,7 +32,8 @@ Expand a row to see the source and request details or review activity from
 the same IP. Browser labels and IP addresses cannot identify a person.
 Memory opens are separate events and should not be added to page loads.
 
-The server stores full IPs for 30 days by default. Review the
+Choose **All time** or expand a row to see all activity from that source or IP.
+The server keeps the full log, including IPs, indefinitely. Review the
 [proxy, location and retention settings](docs/deployment.md#traffic-analytics)
 before enabling public access. Umami remains independent.
 

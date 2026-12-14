@@ -125,9 +125,21 @@
     if (status) status.textContent = "";
     recordView(id);
   }
+  // Keep the entry source when the galaxy changes the URL without a page load.
+  // Never send the referrer's path or arbitrary query values.
+  var entry = "";
+  try {
+    var query = new URLSearchParams(window.location.search);
+    var attribution = new URLSearchParams();
+    attribution.set("from", document.referrer ? new URL(document.referrer).origin : "");
+    ["utm_source", "utm_medium", "utm_campaign"].forEach(function (key) {
+      if (query.has(key)) attribution.set(key, query.get(key).slice(0, 100));
+    });
+    entry = attribution.toString();
+  } catch (error) { /* View reporting still works without attribution. */ }
   function recordView(id) {
     // Count displayed memory opens, never prefetches or individual photo changes.
-    fetch("/api/v1/memories/" + encodeURIComponent(id) + "/view", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}", keepalive: true }).catch(function () {});
+    fetch("/api/v1/memories/" + encodeURIComponent(id) + "/view", { method: "POST", headers: { "Content-Type": "application/json", "X-Memory-Entry": entry }, body: "{}", keepalive: true }).catch(function () {});
   }
   function closed() { cancel(); current = ""; syncPresentation(); if (status) status.textContent = ""; }
   window.SongqiMemoryNavigation = { opened: opened, closed: closed, recordView: recordView, next: next, swipeDirection: swipeDirection };

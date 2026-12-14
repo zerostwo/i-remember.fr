@@ -253,3 +253,12 @@
     height: 42px;
   }
 }
+
+.traffic-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.traffic-event summary > span:first-child small {
+  white-space: normal;
+}

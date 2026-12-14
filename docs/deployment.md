@@ -124,19 +124,24 @@ closed to the LAN/WAN unless direct access is an explicit requirement.
 
 The built web server records public traffic when `DATABASE_URL` is set, as
 it is in the single image. Set `I_REMEMBER_TRAFFIC=false` to stop collection.
-The API purges records older than 30 days on startup and hourly, even when
-recording is off. PostgreSQL backups may retain older records. Protect them
-and choose an appropriate backup expiry. Review the visitor notice at
+Traffic records and full IPs are retained indefinitely, including when
+recording is off. Monitor disk usage and protect backups. Select **All time**
+to include older records. Memory opens carry the original document’s
+referring origin and campaign labels across in-page navigation. Review the visitor notice at
 `/legal` before deployment.
 
 By default IPs come from the web listener's socket. Behind a proxy this can
 be the proxy address. Follow the trusted forwarding setup above before using
 visitor IPs. For location data, enable Cloudflare’s
 [Add visitor location headers](https://developers.cloudflare.com/rules/transform/managed-transforms/reference/#add-visitor-location-headers)
-and only set `I_REMEMBER_TRUST_CF_LOCATION=true` when the trusted ingress
-overwrites or removes client-supplied location headers. The recorder uses
+and only set `I_REMEMBER_TRAFFIC_CLOUDFLARE=true` for an origin reachable
+exclusively via Cloudflare and trusted local peers. Set
+`I_REMEMBER_TRUSTED_PROXY_PEERS` to the ingress peer seen by the container.
+For analytics this uses `CF-Connecting-IP` independently of
+`I_REMEMBER_TRUST_PROXY`. Leave the latter disabled for a tunnel that
+appends to forwarding chains. The recorder uses
 `CF-IPCountry`, `CF-Region` or `CF-Region-Code` and `CF-IPCity` only alongside a
-trusted forwarded IP. Missing values stay blank. No external IP lookup is made.
+trusted Cloudflare IP header. Missing values stay blank. No external IP lookup is made.
 Check a visit from a known public network against the IP and location shown
 under **Traffic**. Confirm the proxy cannot be bypassed.
 

@@ -10,7 +10,8 @@ const day = 86400000;
 export async function trafficReport({ req, url }: RequestContext) {
   requireRole(authenticate(req), ["ADMIN"]);
   const params = url.searchParams;
-  const days = Number(params.get("days") || 7);
+  const range = params.get("days") || "7";
+  const days = range === "all" ? null : Number(range);
   const page = Number(params.get("page") || 1);
   const category = params.get("category");
   const kind = params.get("kind");
@@ -19,10 +20,10 @@ export async function trafficReport({ req, url }: RequestContext) {
   const value = params.get("value");
   const q = params.get("q")?.trim();
   if (
-    ![1, 7, 30].includes(days) ||
+    (days !== null && ![1, 7, 30].includes(days)) ||
     !Number.isInteger(page) ||
     page < 1 ||
-    page > 100000 ||
+    !Number.isSafeInteger(page * pageSize) ||
     (category && !["browser", "ai", "crawler", "tool", "unknown"].includes(category)) ||
     (kind && !["page", "open", "api", "discovery", "asset", "other"].includes(kind)) ||
     (dimension &&
@@ -33,8 +34,8 @@ export async function trafficReport({ req, url }: RequestContext) {
     throw new ApiError(400, "Invalid traffic filters", "invalid_filter");
 
   const until = new Date();
-  const since = new Date(until.getTime() - days * day);
-  const filters = [Prisma.sql`at >= ${since} AND at < ${until}`];
+  const filters = [Prisma.sql`at < ${until}`];
+  if (days) filters.push(Prisma.sql`at >= ${new Date(until.getTime() - days * day)}`);
   if (category) filters.push(Prisma.sql`category = ${category}`);
   if (kind) filters.push(Prisma.sql`kind = ${kind}`);
   if (ip) filters.push(Prisma.sql`ip = ${ip}::inet`);

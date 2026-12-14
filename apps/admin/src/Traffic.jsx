@@ -60,7 +60,7 @@ function Ranking({ title, rows, filter }) {
   );
 }
 
-function Event({ row, timezone, onIp }) {
+function Event({ row, timezone, onIp, onSource }) {
   const location = join(row.city, row.region, country(row.country));
   const date = new Date(row.at);
   const stamp = (options) => date.toLocaleString("en-US", { timeZone: timezone, ...options });
@@ -71,7 +71,7 @@ function Event({ row, timezone, onIp }) {
           <b>
             {stamp({ hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}
           </b>
-          <small>{stamp({ month: "short", day: "numeric" })}</small>
+          <small>{stamp({ month: "short", day: "numeric", year: "numeric" })}</small>
         </span>
         <span>
           <b className={row.category === "ai" ? "agent-label" : ""}>
@@ -113,9 +113,20 @@ function Event({ row, timezone, onIp }) {
             </div>
           ))}
         </dl>
-        <Button size="sm" variant="outline" onClick={() => onIp(row.ip)}>
-          All activity from this IP
-        </Button>
+        <div className="traffic-links">
+          <Button size="sm" variant="outline" onClick={() => onIp(row.ip)}>
+            All activity from this IP
+          </Button>
+          {(row.source || row.referrer) && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => onSource(row.source || row.referrer)}
+            >
+              All activity from this source
+            </Button>
+          )}
+        </div>
       </div>
     </details>
   );
@@ -177,6 +188,7 @@ export default function Traffic({ request, timezone }) {
             1: "Last 24 hours",
             7: "Last 7 days",
             30: "Last 30 days",
+            all: "All time",
           })}
           <Button
             variant="outline"
@@ -294,7 +306,10 @@ export default function Traffic({ request, timezone }) {
                       key={row.id}
                       row={row}
                       timezone={timezone}
-                      onIp={(ip) => change({ ...clear, ip })}
+                      onIp={(ip) => change({ ...defaults, days: "all", ip })}
+                      onSource={(value) =>
+                        change({ ...defaults, days: "all", dimension: "sources", value })
+                      }
                     />
                   ))}
                 </>
@@ -326,7 +341,7 @@ export default function Traffic({ request, timezone }) {
           </>
         )}
         <p>
-          Records expire after 30 days. Page loads count successful GET requests. Memory opens are
+          Records are kept indefinitely. Page loads count successful GET requests. Memory opens are
           reported separately by the site. Client labels come from user agents and can be imitated.
           An IP address can be shared.
         </p>

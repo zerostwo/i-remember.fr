@@ -163,6 +163,13 @@ export function trafficEvent(req: Request, status: number, ip: string, trustLoca
     kind = "api";
   } else return;
 
+  const entryHeader = req.headers["x-memory-entry"];
+  const entry =
+    kind === "open" && typeof entryHeader === "string" && entryHeader
+      ? new URLSearchParams(entryHeader.slice(0, 4096))
+      : null;
+  const origin = entry ? referrer(entry.get("from") || "") : from;
+  const tags = entry || url.searchParams;
   const location = (name: string) => (trustLocation ? clean(req.headers[name]) : "");
   const code = location("cf-ipcountry").toUpperCase();
   return {
@@ -175,23 +182,13 @@ export function trafficEvent(req: Request, status: number, ip: string, trustLoca
     country: /^[A-Z]{2}$/.test(code) && code !== "XX" ? code : "",
     region: location("cf-region") || location("cf-region-code"),
     city: location("cf-ipcity"),
-    referrer: from?.hostname.slice(0, 253) || "",
-    source: clean(url.searchParams.get("utm_source")),
-    medium: clean(url.searchParams.get("utm_medium")),
-    campaign: clean(url.searchParams.get("utm_campaign")),
+    referrer: origin?.hostname.slice(0, 253) || "",
+    source: clean(tags.get("utm_source")),
+    medium: clean(tags.get("utm_medium")),
+    campaign: clean(tags.get("utm_campaign")),
     ...client,
     userAgent,
   };
-}
-
-export function startTrafficRetention() {
-  function purge() {
-    getPrismaClient()
-      .trafficEvent.deleteMany({ where: { at: { lt: new Date(Date.now() - 30 * 86400000) } } })
-      .catch(() => console.warn("Traffic retention cleanup failed."));
-  }
-  purge();
-  setInterval(purge, 3600000).unref();
 }
 
 export function startTrafficRecorder() {

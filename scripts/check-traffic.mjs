@@ -92,6 +92,12 @@ try {
     "user-agent": "Mozilla/5.0 (compatible; ChatGPT-User/1.0)",
   });
   const open = sample("/api/v1/memories/Example/view?utm_campaign=" + campaign, "POST");
+  const viaGalaxy = sample("/api/v1/memories/Example/view", "POST", 200, {
+    referer: "https://site.test/",
+    "x-memory-entry": "from=https%3A%2F%2Fexample.org%2Fprivate&utm_source=reader",
+  });
+  assert.equal(viaGalaxy.referrer, "example.org");
+  assert.equal(viaGalaxy.source, "reader");
   const expired = { ...agent, at: new Date(Date.now() - 31 * 86400000) };
   await db.trafficEvent.createMany({
     data: [agent, open, expired, ...Array(30).fill(sample(path, "GET", 404))],
@@ -108,6 +114,8 @@ try {
   }
   const data = await report();
   assert.equal(data.events, 33);
+  assert.equal((await report("&days=all")).events, 34);
+  assert.equal((await report("&days=all&dimension=sources&value=chatgpt.com")).events, 34);
   assert.equal(data.ips, 1);
   assert.equal(data.pages, 2);
   assert.equal(data.opens, 1);

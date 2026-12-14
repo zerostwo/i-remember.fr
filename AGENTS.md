@@ -455,3 +455,7 @@ Current backend/product decisions:
   browser visits and AI agents, including source, IP address, country,
   region, device and browser. Keep requests visible even without client-side
   JavaScript and distinguish inferred client types from verified identities.
+
+- Owner clarification on 2026-12-14: keep traffic records indefinitely by
+  default. Allow the owner to trace which memories were requested or opened
+  and when, by source or IP, including browsing within the galaxy.

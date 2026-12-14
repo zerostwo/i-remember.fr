@@ -16,7 +16,8 @@ const port = Number.parseInt(process.env.PORT || "7890", 10);
 const apiBaseUrl = process.env.API_BASE_URL || "http://127.0.0.1:7892";
 const adminOnly = process.env.I_REMEMBER_ADMIN_ONLY === "true";
 const trustOuterProxy = enabled(process.env.I_REMEMBER_TRUST_PROXY);
-const trustedOuterProxyPeers = trustOuterProxy
+const trustTrafficCloudflare = enabled(process.env.I_REMEMBER_TRAFFIC_CLOUDFLARE);
+const trustedOuterProxyPeers = trustOuterProxy || trustTrafficCloudflare
   ? await resolveTrustedProxyPeers(process.env.I_REMEMBER_TRUSTED_PROXY_PEERS)
   : new Set();
 const storagePublicBaseUrl = storageProxyPath(process.env.STORAGE_PUBLIC_BASE_URL || "/uploads");
@@ -294,12 +295,16 @@ const revivalMiddleware = createRevivalMiddleware({
 const recordTraffic = !adminOnly && process.env.DATABASE_URL && process.env.I_REMEMBER_TRAFFIC !== "false"
   ? (await import("./apps/api/dist/traffic-recorder.js")).startTrafficRecorder()
   : null;
-const trustLocation = enabled(process.env.I_REMEMBER_TRUST_CF_LOCATION);
 const server = createServer((req, res) => {
   if (recordTraffic) {
-    const forwarded = trustedForwardedAddress(req);
-    const ip = normalizedAddress(forwarded || req.socket.remoteAddress);
-    res.once("finish", () => recordTraffic(req, res.statusCode, ip, Boolean(forwarded && trustLocation)));
+    // Cloudflare Tunnel can append to a visitor-provided forwarding chain.
+    // Analytics uses its dedicated single address, independently of API proxy trust.
+    const cf = trustTrafficCloudflare && trustedProxyPeer(req)
+      ? normalizedAddress(req.headers["cf-connecting-ip"])
+      : "";
+    const trusted = Boolean(cf && isIP(cf));
+    const ip = trusted ? cf : normalizedAddress(trustedForwardedAddress(req) || req.socket.remoteAddress);
+    res.once("finish", () => recordTraffic(req, res.statusCode, ip, trusted));
   }
   const target = apiProxyTarget(req);
   if (target) {

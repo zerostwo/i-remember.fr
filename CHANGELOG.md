@@ -10,8 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Inspect origin traffic by IP, client, source and location in the admin.
-  Separate AI requests, page loads and reported memory opens. Full IPs expire
-  after 30 days. Review proxy and privacy settings before deploying.
+  Separate AI requests, page loads and reported memory opens. Review all activity from a source
+  or IP. Records include full IPs and have no automatic expiry. Review proxy and privacy settings before deploying.
 
 - Explore the archive by original year, year added and publication visibility.
   Open matching records, visitor submissions or frequently opened memories
