@@ -11,6 +11,7 @@ import { trafficEvent, startTrafficRecorder } from "../apps/api/dist/traffic-rec
 const url = process.env.I_REMEMBER_TEST_DATABASE_URL;
 if (!url || !/(?:test|review)/i.test(new URL(url).pathname)) throw new Error("Use a test database");
 process.env.DATABASE_URL = url;
+process.env.API_TRUST_PROXY = "false";
 process.env.AUTH_SECRET = randomUUID();
 const db = getPrismaClient();
 const api = createApiV1Middleware();
@@ -155,11 +156,11 @@ try {
     offset,
     visibleMs,
   }));
-  const post = async (visit, origin = new URL(base).origin) =>
+  const post = async (visit, origin = new URL(base).origin, extra = {}) =>
     (
       await fetch(base + "/visit", {
         method: "POST",
-        headers: { "Content-Type": "application/json", origin },
+        headers: { "Content-Type": "application/json", origin, ...extra },
         body: JSON.stringify(visit),
       })
     ).status;
@@ -168,7 +169,23 @@ try {
   assert.equal(await post({ ...visits[0], path: "/?private=yes" }), 400);
   assert.equal(await post({ ...visits[1], documentId: randomUUID() }), 200);
   assert.equal((await report("&view=sessions&session=" + sessionId)).rows.length, 0);
-  await db.trafficEvent.create({ data: { ...open, visitId: visits[1].id } });
+  const browserIp = "192.0.2.50";
+  await db.trafficEvent.create({
+    data: { ...open, visitId: visits[1].id, ip: browserIp, city: "West Covina", referrer: "" },
+  });
+  // Web app metadata fetched after a proxied entry must not create a second session.
+  await db.trafficEvent.create({
+    data: { ...sample("/manifest.webmanifest?utm_campaign=" + campaign), ip: browserIp },
+  });
+  assert.equal((await report("&kind=other&ip=" + browserIp)).events, 1);
+  const network = {
+    "x-forwarded-traffic-ip": "192.0.2.51",
+    "cf-ipcity": "Duarte",
+    "cf-region": "California",
+    "cf-ipcountry": "US",
+  };
+  // An untrusted direct API request cannot provide network metadata.
+  assert.equal(await post(visits[0], undefined, network), 200);
   for (const visit of visits) assert.equal(await post(visit), 200);
   assert.equal(await post({ ...visits[1], visibleMs: 3000 }), 200);
   const detail = await report("&view=sessions&session=" + sessionId);
@@ -177,9 +194,22 @@ try {
     visits.map(({ path, action, visibleMs }) => [path, action, visibleMs]),
   );
   assert.equal(new Date(detail.rows[1].at) - new Date(detail.rows[0].at), 6000);
+  assert.equal(detail.rows[0].ip, ip);
+  assert.equal(detail.rows[1].ip, browserIp);
+  assert.equal(detail.rows[1].ipSource, "open");
   const matching = await report("&view=sessions&days=all");
   assert.equal(matching.events, 4);
-  assert.equal(matching.rows.find((r) => r.id === sessionId).visibleMs, 14000);
+  const journey = matching.rows.find((r) => r.id === sessionId);
+  assert.equal(journey.visibleMs, 14000);
+  assert.equal(journey.ip, browserIp);
+  assert.equal(journey.city, "West Covina");
+  assert.equal(journey.referrer, "chatgpt.com");
+  assert.equal(journey.requestIp, ip);
+  assert.equal(journey.requestCity, "Arcadia");
+  for (const address of [ip, browserIp]) {
+    const filtered = await report("&view=sessions&ip=" + address);
+    assert.equal(filtered.rows.find((r) => r.id === sessionId).steps, 4);
+  }
   assert.equal(
     matching.rows.find((r) => r.id.startsWith("r") && r.category === "browser").steps,
     32,
@@ -187,10 +217,17 @@ try {
   const search = await fetch(base + "?view=sessions&q=memory%2FSecond", { headers: admin });
   assert.equal((await search.json()).data.rows.find((r) => r.id === sessionId).steps, 4);
   const newSession = randomUUID();
-  assert.equal(
-    await post({ ...visits[3], action: "resume", id: randomUUID(), sessionId: newSession }),
-    200,
-  );
+  const home = { ...visits[0], action: "resume", id: randomUUID(), sessionId: newSession };
+  process.env.API_TRUST_PROXY = "true";
+  assert.equal(await post(home, undefined, network), 200);
+  assert.equal(await post(home, undefined, { ...network, "x-forwarded-traffic-ip": ip }), 200);
+  const timed = (await report("&view=sessions&ip=192.0.2.51")).rows;
+  assert.equal(timed.length, 1);
+  assert.equal(timed[0].id, newSession);
+  assert.equal(timed[0].ipSource, "visit");
+  assert.equal(timed[0].city, "Duarte");
+  assert.equal(timed[0].requestIp, ip);
+  assert.equal((await report("&ip=192.0.2.51")).events, 0);
   assert.equal((await report("&view=sessions&days=all")).events, 5);
   assert.equal((await fetch(base + "?view=sessions&session=" + sessionId)).status, 401);
   console.log("Traffic recording, privacy, admin access and reporting passed.");

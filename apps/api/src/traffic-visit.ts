@@ -1,10 +1,13 @@
 import { getPrismaClient } from "@i-remember/database";
+import { isIP } from "node:net";
+import { trafficLocation } from "./traffic-location.js";
 import { ApiError } from "./errors.js";
 import { readJson, type RequestContext } from "./http.js";
 import {
   assertRateLimit,
   assertSafeWriteOrigin,
   requestClientAddress,
+  trustedProxy,
 } from "./request-security.js";
 
 export function validTrafficId(value: unknown): value is string {
@@ -62,13 +65,22 @@ export async function recordVisit({ req, res }: RequestContext) {
     windowMs: 60000,
   });
   const db = getPrismaClient();
+  // The initial HTML may have been fetched by a privacy proxy. Use the
+  // first timing POST for this step, never fields from the JSON payload.
+  const forwarded = trustedProxy(req);
+  const cf = forwarded && req.headers["x-forwarded-traffic-ip"];
+  const trusted = typeof cf === "string" && isIP(cf) !== 0;
+  const address = trusted ? cf : forwarded ? requestClientAddress(req) : "";
+  const ip = isIP(address) ? address : null;
+  const { country, region, city } = trafficLocation(req, trusted);
   // Require the opaque key issued with an actual successful HTML request.
   // An older keepalive request must never overwrite a newer duration.
   const write = () => db.$executeRaw`
-    INSERT INTO traffic_visits (id,document_id,session_id,path,action,at,visible_ms,updated_at)
+    INSERT INTO traffic_visits (id,document_id,session_id,path,action,at,visible_ms,updated_at,ip,country,region,city)
     SELECT ${id}::uuid,e.document_id,${sessionId}::uuid,${path},${action},
       LEAST(now(),e.at + ${offset}::int * interval '1 millisecond'),
-      LEAST(${visibleMs}::int, GREATEST(0, EXTRACT(EPOCH FROM (now()-e.at))*1000 - ${offset}::int + 1000)::bigint), now()
+      LEAST(${visibleMs}::int, GREATEST(0, EXTRACT(EPOCH FROM (now()-e.at))*1000 - ${offset}::int + 1000)::bigint), now(),
+      ${ip}::inet, ${ip && country}, ${ip && region}, ${ip && city}
     FROM traffic_events e
     WHERE e.document_id=${documentId}::uuid AND e.kind='page' AND e.status=200
     ON CONFLICT (id) DO UPDATE SET

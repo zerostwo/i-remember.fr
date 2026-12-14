@@ -129,6 +129,9 @@
 .session-facts dd {
   margin-top: 5px;
 }
+.session-entry-ip {
+  grid-column: 1 / -1;
+}
 .session-facts button {
   color: var(--primary);
   text-align: left;

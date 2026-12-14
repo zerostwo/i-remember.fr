@@ -170,7 +170,13 @@ function adminOnlyPath(pathname) {
   );
 }
 
-async function proxyApi(req, res, target) {
+function cloudflareTrafficIp(req) {
+  if (!trustTrafficCloudflare || !trustedProxyPeer(req)) return "";
+  const ip = normalizedAddress(req.headers["cf-connecting-ip"]);
+  return isIP(ip) ? ip : "";
+}
+
+async function proxyApi(req, res, target, trafficIp) {
   const startedAt = Date.now();
   const url = new URL(req.url || "/", "http://i-remember.local");
   const headers = new Headers();
@@ -189,6 +195,11 @@ async function proxyApi(req, res, target) {
   const clientAddress = trustedForwardedAddress(req) || req.socket.remoteAddress || "unknown";
   const originalHost = String(req.headers.host || "").trim();
   headers.set("X-Forwarded-For", clientAddress);
+  // Forward analytics provenance separately from the API rate-limit identity.
+  // All incoming x-forwarded-* values were stripped above.
+  if (trafficIp && url.pathname === "/api/v1/traffic/visit") {
+    headers.set("X-Forwarded-Traffic-IP", trafficIp);
+  }
   if (originalHost) headers.set("X-Forwarded-Host", originalHost);
   headers.set("X-Forwarded-Proto", req.socket.encrypted ? "https" : "http");
 
@@ -297,20 +308,16 @@ const recordTraffic = !adminOnly && process.env.DATABASE_URL && process.env.I_RE
   ? (await import("./apps/api/dist/traffic-recorder.js")).startTrafficRecorder()
   : null;
 const server = createServer((req, res) => {
+  const cf = recordTraffic ? cloudflareTrafficIp(req) : "";
   if (recordTraffic) {
-    // Cloudflare Tunnel can append to a visitor-provided forwarding chain.
-    // Analytics uses its dedicated single address, independently of API proxy trust.
-    const cf = trustTrafficCloudflare && trustedProxyPeer(req)
-      ? normalizedAddress(req.headers["cf-connecting-ip"])
-      : "";
-    const trusted = Boolean(cf && isIP(cf));
-    const ip = trusted ? cf : normalizedAddress(trustedForwardedAddress(req) || req.socket.remoteAddress);
+    const trusted = Boolean(cf);
+    const ip = cf || normalizedAddress(trustedForwardedAddress(req) || req.socket.remoteAddress);
     if (req.method === "GET" && !req.headers.authorization) res.trafficDocument = randomUUID();
     res.once("finish", () => recordTraffic(req, res.statusCode, ip, trusted, res.trafficDocument));
   }
   const target = apiProxyTarget(req);
   if (target) {
-    proxyApi(req, res, target);
+    proxyApi(req, res, target, cf);
     return;
   }
 

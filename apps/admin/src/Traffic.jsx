@@ -98,7 +98,7 @@ function Event({ row, timezone, onIp, onSource }) {
         <dl>
           {[
             ["IP address", row.ip],
-            ["Location", location],
+            ["Estimated IP location", location],
             ["Client", join(categories[row.category], row.agent, row.browser, row.os, row.device)],
             ["Request", join(row.method + " " + row.path, row.status)],
             ["Memory", row.title],
@@ -329,7 +329,7 @@ export default function Traffic({ request }) {
                     <div className="traffic-labels">
                       <span>Time</span>
                       <span>Client</span>
-                      <span>IP & location</span>
+                      <span>IP & estimated location</span>
                       <span>Source</span>
                       <span>Destination</span>
                     </div>
@@ -377,7 +377,8 @@ export default function Traffic({ request }) {
           <p>
             Sessions follow a browser tab and restart after 30 minutes away. Visible time pauses in
             the background. A dash means the client did not report a duration. Requests without
-            timing are grouped by IP and user agent.
+            timing are grouped by IP and user agent. IP locations are approximate and may reflect a
+            proxy or network provider.
           </p>
         ) : (
           <p>

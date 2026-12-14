@@ -8,14 +8,22 @@ import { ApiError } from "./errors.js";
 // assigning a duration to an interval between unrelated server requests.
 const measured = Prisma.sql`
     SELECT v.session_id::text AS sid, e.id AS event_id, v.id::text AS step_id, v.at,
-      v.path, v.action, v.visible_ms, v.updated_at AS last_at
-    FROM traffic_visits v JOIN traffic_events e ON e.document_id=v.document_id`;
+      v.path, v.action, v.visible_ms, v.updated_at AS last_at,
+      COALESCE(v.ip,o.ip) AS ip, COALESCE(v.country,o.country) AS country,
+      COALESCE(v.region,o.region) AS region, COALESCE(v.city,o.city) AS city,
+      CASE WHEN v.ip IS NOT NULL THEN 'visit' WHEN o.ip IS NOT NULL THEN 'open' END AS evidence
+    FROM traffic_visits v JOIN traffic_events e ON e.document_id=v.document_id
+    LEFT JOIN LATERAL (
+      SELECT ip,country,region,city FROM traffic_events
+      WHERE v.ip IS NULL AND visit_id=v.id AND kind='open' AND path=v.path
+      ORDER BY at,id LIMIT 1
+    ) o ON true`;
 const activity = Prisma.sql`
   WITH unmeasured AS (
     SELECT e.id, e.at, e.ip, e.user_agent,
       lag(e.at) OVER (PARTITION BY e.ip,e.user_agent ORDER BY e.at,e.id) AS previous
     FROM traffic_events e
-    WHERE e.kind <> 'asset'
+    WHERE e.kind <> 'asset' AND e.path <> '/manifest.webmanifest'
       AND NOT EXISTS (SELECT 1 FROM traffic_visits v WHERE v.document_id=e.document_id)
       AND NOT EXISTS (SELECT 1 FROM traffic_visits v WHERE v.id=e.visit_id)
   ), numbered AS (
@@ -28,12 +36,17 @@ const activity = Prisma.sql`
   ), steps AS (
     ${measured}
     UNION ALL
-    SELECT 'r'||i.first_id, e.id, e.id::text, e.at, e.path, e.kind, NULL, e.at
+    SELECT 'r'||i.first_id, e.id, e.id::text, e.at, e.path, e.kind, NULL, e.at,
+      NULL::inet, NULL, NULL, NULL, NULL
     FROM inferred i JOIN traffic_events e ON e.id=i.id
   )`;
 
 const fields = Prisma.sql`
-  host(e.ip) AS ip, e.country,e.region,e.city,e.referrer,e.source,e.medium,e.campaign,
+  host(COALESCE(s.ip,e.ip)) AS ip, COALESCE(s.country,e.country) AS country,
+  COALESCE(s.region,e.region) AS region, COALESCE(s.city,e.city) AS city,
+  COALESCE(s.evidence,'request') AS "ipSource",
+  host(e.ip) AS "requestIp", e.country AS "requestCountry", e.region AS "requestRegion",
+  e.city AS "requestCity", e.referrer,e.source,e.medium,e.campaign,
   e.category,e.agent,e.device,e.browser,e.os,e.user_agent AS "userAgent"`;
 
 export async function sessions(
@@ -68,12 +81,13 @@ export async function sessions(
     category = params.get("category"),
     ip = params.get("ip");
   if (category) filters.push(Prisma.sql`e.category=${category}`);
-  if (ip) filters.push(Prisma.sql`e.ip=${ip}::inet`);
+  if (ip) filters.push(Prisma.sql`(s.ip=${ip}::inet OR e.ip=${ip}::inet)`);
   if (params.get("dimension") === "sources")
     filters.push(Prisma.sql`COALESCE(NULLIF(e.source,''),e.referrer)=${params.get("value")}`);
   if (q)
     filters.push(
-      Prisma.sql`strpos(lower(concat_ws(' ',host(e.ip),s.path,e.source,e.medium,e.campaign,e.referrer,e.country,e.region,e.city,e.agent,e.device,e.browser,e.os,m.title)),lower(${q}))>0`,
+      Prisma.sql`strpos(lower(concat_ws(' ',host(e.ip),host(s.ip),s.path,e.source,e.medium,e.campaign,e.referrer,
+        e.country,e.region,e.city,s.country,s.region,s.city,e.agent,e.device,e.browser,e.os,m.title)),lower(${q}))>0`,
     );
   const since = days ? new Date(Date.now() - days * 86400000) : new Date(0);
   // Apply filters to whole sessions. A matching second page must not hide
@@ -81,8 +95,10 @@ export async function sessions(
   const rows = await db.$queryRaw<Record<string, unknown>[]>`${activity},
     grouped AS (
       SELECT s.sid, min(s.at) AS started, max(s.last_at) AS ended,
-        (array_agg(s.event_id ORDER BY s.at,s.event_id))[1] AS first_event,
-        (array_agg(s.path ORDER BY s.at,s.event_id))[1] AS entry,
+        (array_agg(s.event_id ORDER BY s.at,s.event_id,s.step_id))[1] AS first_event,
+        (array_agg(s.path ORDER BY s.at,s.event_id,s.step_id))[1] AS entry,
+        -- Prefer the earliest browser observation over a potentially prefetched GET.
+        (array_agg(s.step_id ORDER BY s.ip IS NULL,s.at,s.event_id,s.step_id))[1] AS network_step,
         count(*)::int AS steps, sum(s.visible_ms)::float8 AS visible,
         count(*) FILTER (WHERE s.path LIKE '/memory/%' AND e.status BETWEEN 200 AND 299)::int AS memories
       FROM steps s JOIN traffic_events e ON e.id=s.event_id
@@ -97,6 +113,7 @@ export async function sessions(
     SELECT g.sid AS id, g.started AS at, g.ended AS "lastAt",g.entry,g.steps,g.memories,
       g.visible AS "visibleMs",${fields},count(*) OVER ()::int AS total
     FROM grouped g JOIN traffic_events e ON e.id=g.first_event
+    JOIN steps s ON s.step_id=g.network_step
     ORDER BY g.ended DESC,g.sid LIMIT ${pageSize} OFFSET ${offset}
   `;
   return {

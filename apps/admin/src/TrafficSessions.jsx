@@ -92,7 +92,13 @@ function Journey({ request, row, refresh, onIp, onSource }) {
     <div className="session-detail">
       <dl className="session-facts">
         <div>
-          <dt>IP address</dt>
+          <dt>
+            {row.ipSource === "visit"
+              ? "Browser IP"
+              : row.ipSource === "open"
+                ? "Memory open IP"
+                : "Request IP"}
+          </dt>
           <dd>
             <button onClick={() => onIp(row.ip)}>
               {row.ip} <ArrowDownRight size={14} />
@@ -100,7 +106,7 @@ function Journey({ request, row, refresh, onIp, onSource }) {
           </dd>
         </div>
         <div>
-          <dt>Location</dt>
+          <dt>Estimated IP location</dt>
           <dd>{locations(row)}</dd>
         </div>
         <div>
@@ -123,6 +129,24 @@ function Journey({ request, row, refresh, onIp, onSource }) {
               "Unknown"}
           </dd>
         </div>
+        {row.requestIp && row.requestIp !== row.ip && (
+          <div className="session-entry-ip">
+            <dt>Initial page request</dt>
+            <dd>
+              <button onClick={() => onIp(row.requestIp)}>
+                {row.requestIp} <ArrowDownRight size={14} />
+              </button>
+              <small>
+                {locations({
+                  city: row.requestCity,
+                  region: row.requestRegion,
+                  country: row.requestCountry,
+                })}
+                {" · "}The page may have been prefetched or the network may have changed.
+              </small>
+            </dd>
+          </div>
+        )}
       </dl>
       <div className="journey-heading">
         <strong>Page history</strong>
@@ -160,6 +184,11 @@ function Journey({ request, row, refresh, onIp, onSource }) {
                   </span>
                   <strong>{name}</strong>
                   {step.path !== name && <small>{step.path}</small>}
+                  {step.ipSource !== "request" && step.ip !== row.ip && (
+                    <small>
+                      {step.ip} · {locations(step)}
+                    </small>
+                  )}
                 </div>
                 <span className="session-length">{duration(step.visibleMs)}</span>
               </li>
@@ -196,7 +225,7 @@ export function TrafficSessions({ rows, request, refresh, onIp, onSource }) {
   return (
     <div className="session-table">
       <div className="session-columns">
-        <span>Client & location</span>
+        <span>Client & IP location</span>
         <span>Source</span>
         <span>Started · Los Angeles</span>
         <span>Steps</span>

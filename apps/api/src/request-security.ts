@@ -47,7 +47,7 @@ function isLoopback(address: string) {
   );
 }
 
-function trustedProxy(req: IncomingMessage) {
+export function trustedProxy(req: IncomingMessage) {
   return enabled(process.env.API_TRUST_PROXY) && isLoopback(req.socket.remoteAddress || "");
 }
 

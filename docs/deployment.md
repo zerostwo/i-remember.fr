@@ -156,6 +156,15 @@ For analytics this uses `CF-Connecting-IP` independently of
 appends to forwarding chains. The recorder uses
 `CF-IPCountry`, `CF-Region` or `CF-Region-Code` and `CF-IPCity` only alongside a
 trusted Cloudflare IP header. Missing values stay blank. No external IP lookup is made.
+Sessions use the first available browser timing request for each step. For older
+steps without this data, an open matching the visit ID and memory path supplies
+the IP. The earliest such observation in the session takes precedence over
+the initial HTML request, which may be prefetched via a proxy. If neither is
+available the request IP is shown. The entry source and raw requests remain
+unchanged. IP locations are approximate and may describe a network gateway.
+The built-in web proxy strips incoming `X-Forwarded-*` headers and forwards
+the trusted Cloudflare address in `X-Forwarded-Traffic-IP` only for visit
+reports. The API accepts it only from its trusted loopback proxy.
 Check a visit from a known public network against the IP and location shown
 under **Traffic**. Confirm the proxy cannot be bypassed.
 

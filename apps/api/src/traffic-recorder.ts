@@ -1,6 +1,7 @@
 import { getPrismaClient } from "@i-remember/database";
 import type { IncomingMessage } from "node:http";
 import { validTrafficId } from "./traffic-visit.js";
+import { clean, trafficLocation } from "./traffic-location.js";
 import { isIP } from "node:net";
 
 const ai = [
@@ -96,15 +97,6 @@ export function classifyClient(ua: string) {
   return { category, agent, browser, device, os };
 }
 
-function clean(value: unknown, limit = 100) {
-  return typeof value === "string"
-    ? value
-        .replace(/\p{Cc}/gu, "")
-        .trim()
-        .slice(0, limit)
-    : "";
-}
-
 function referrer(value?: string) {
   try {
     const url = new URL(value || "");
@@ -171,8 +163,6 @@ export function trafficEvent(req: Request, status: number, ip: string, trustLoca
       : null;
   const origin = entry ? referrer(entry.get("from") || "") : from;
   const tags = entry || url.searchParams;
-  const location = (name: string) => (trustLocation ? clean(req.headers[name]) : "");
-  const code = location("cf-ipcountry").toUpperCase();
   return {
     at: new Date(),
     kind,
@@ -180,9 +170,7 @@ export function trafficEvent(req: Request, status: number, ip: string, trustLoca
     path: path.slice(0, 400),
     status,
     ip,
-    country: /^[A-Z]{2}$/.test(code) && code !== "XX" ? code : "",
-    region: location("cf-region") || location("cf-region-code"),
-    city: location("cf-ipcity"),
+    ...trafficLocation(req, trustLocation),
     referrer: origin?.hostname.slice(0, 253) || "",
     source: clean(tags.get("utm_source")),
     medium: clean(tags.get("utm_medium")),

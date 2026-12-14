@@ -249,6 +249,7 @@ const upstream = createServer(async (req, res) => {
       auth: req.headers.authorization || "",
       forwarded: req.headers.forwarded || "",
       forwardedFor: req.headers["x-forwarded-for"] || "",
+      trafficIp: req.headers["x-forwarded-traffic-ip"] || "",
       forwardedHost: req.headers["x-forwarded-host"] || "",
       forwardedPort: req.headers["x-forwarded-port"] || "",
       forwardedProto: req.headers["x-forwarded-proto"] || "",
@@ -269,6 +270,7 @@ const app = spawn(process.execPath, ["server.mjs"], {
     I_REMEMBER_DATA_DIR: dataDir,
     I_REMEMBER_DEFAULT_LANGUAGE: "en",
     I_REMEMBER_TRUST_PROXY: "false",
+    I_REMEMBER_TRAFFIC_CLOUDFLARE: "false",
   },
   stdio: ["ignore", "pipe", "pipe"],
 });
@@ -547,6 +549,13 @@ try {
   assert.equal(body.forwardedProto, "http");
   assert.equal(body.forwarded, "");
   assert.equal(body.forwardedPort, "");
+
+  const visit = await fetch(`${baseUrl}/api/v1/traffic/visit`, {
+    method: "POST",
+    headers: { "X-Forwarded-Traffic-IP": "192.0.2.1", "CF-Connecting-IP": "192.0.2.2" },
+    body: "{}",
+  });
+  assert.equal((await visit.json()).trafficIp, "");
 
   const assetsResponse = await fetch(`${baseUrl}/api/v1/assets?limit=1`, {
     headers: { Authorization: "Bearer proxy-test" },
