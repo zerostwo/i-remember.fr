@@ -120,6 +120,37 @@ Before launch, verify the public hostname returns this application's `/version`
 and `/readyz`, not a parked domain or another service. Keep the origin port
 closed to the LAN/WAN unless direct access is an explicit requirement.
 
+## Traffic analytics
+
+The built web server records public traffic when `DATABASE_URL` is set, as
+it is in the single image. Set `I_REMEMBER_TRAFFIC=false` to stop collection.
+The API purges records older than 30 days on startup and hourly, even when
+recording is off. PostgreSQL backups may retain older records. Protect them
+and choose an appropriate backup expiry. Review the visitor notice at
+`/legal` before deployment.
+
+By default IPs come from the web listener's socket. Behind a proxy this can
+be the proxy address. Follow the trusted forwarding setup above before using
+visitor IPs. For location data, enable Cloudflare’s
+[Add visitor location headers](https://developers.cloudflare.com/rules/transform/managed-transforms/reference/#add-visitor-location-headers)
+and only set `I_REMEMBER_TRUST_CF_LOCATION=true` when the trusted ingress
+overwrites or removes client-supplied location headers. The recorder uses
+`CF-IPCountry`, `CF-Region` or `CF-Region-Code` and `CF-IPCity` only alongside a
+trusted forwarded IP. Missing values stay blank. No external IP lookup is made.
+Check a visit from a known public network against the IP and location shown
+under **Traffic**. Confirm the proxy cannot be bypassed.
+
+Only admin sessions can read `GET /api/v1/traffic`. The log uses no tracking
+cookie. It stores a referring hostname, the UTM source, medium and campaign,
+and a bounded user agent. It omits request bodies and other query parameters.
+Keep sensitive values out of URLs and campaign labels. Public page requests
+include errors and redirects. Successful GETs count as page loads. Memory
+opens come from successful view reports. Identified bots and tools also
+contribute resource and public API requests. Browser-like automation can
+look like a browser. Requests served entirely by a CDN, blocked at the edge
+or sent directly to the private API are absent. Writes are batched and
+best effort during outages, overload and restarts.
+
 ## Backups
 
 The built-in backup command creates a sensitive, checksum-protected bundle

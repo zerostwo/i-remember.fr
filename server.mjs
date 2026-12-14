@@ -291,7 +291,16 @@ const revivalMiddleware = createRevivalMiddleware({
   apiBaseUrl,
   clientAddress: (req) => trustedForwardedAddress(req) || req.socket.remoteAddress,
 });
+const recordTraffic = !adminOnly && process.env.DATABASE_URL && process.env.I_REMEMBER_TRAFFIC !== "false"
+  ? (await import("./apps/api/dist/traffic-recorder.js")).startTrafficRecorder()
+  : null;
+const trustLocation = enabled(process.env.I_REMEMBER_TRUST_CF_LOCATION);
 const server = createServer((req, res) => {
+  if (recordTraffic) {
+    const forwarded = trustedForwardedAddress(req);
+    const ip = normalizedAddress(forwarded || req.socket.remoteAddress);
+    res.once("finish", () => recordTraffic(req, res.statusCode, ip, Boolean(forwarded && trustLocation)));
+  }
   const target = apiProxyTarget(req);
   if (target) {
     proxyApi(req, res, target);

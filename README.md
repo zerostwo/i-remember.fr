@@ -24,6 +24,18 @@ Pin a filtered view for later or reopen a recent draft from the sidebar.
 Drafts save automatically. Use **Publish** to make a draft live and **Save
 changes** to update a published entry.
 
+### Inspect traffic
+
+**Traffic** shows public requests received by the web server, including AI
+clients that never execute JavaScript. Filter by client, event or time range.
+Expand a row to see the source and request details or review activity from
+the same IP. Browser labels and IP addresses cannot identify a person.
+Memory opens are separate events and should not be added to page loads.
+
+The server stores full IPs for 30 days by default. Review the
+[proxy, location and retention settings](docs/deployment.md#traffic-analytics)
+before enabling public access. Umami remains independent.
+
 ### Reuse media
 
 Search by filename or by the title of a memory or page. Open a file to preview

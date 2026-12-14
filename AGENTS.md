@@ -450,3 +450,8 @@ Current backend/product decisions:
   `docs/admin-design-study-2026-12/` for implementation across desktop
   and phone. Use the approved frames with real archive and media data.
   Retain the public galaxy, private drafts and explicit publishing.
+
+- On 2026-12-14 the owner requested built-in admin traffic analytics for
+  browser visits and AI agents, including source, IP address, country,
+  region, device and browser. Keep requests visible even without client-side
+  JavaScript and distinguish inferred client types from verified identities.

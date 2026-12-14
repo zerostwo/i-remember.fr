@@ -1,0 +1,255 @@
+.traffic {
+  container-type: inline-size;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.traffic p,
+.traffic dt,
+.traffic header span,
+.traffic small,
+.traffic-labels {
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.traffic p {
+  margin: 18px 0;
+  line-height: 1.6;
+}
+.traffic-metrics,
+.traffic-rankings,
+.traffic-detail dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+.traffic-metrics span,
+.traffic-controls,
+.traffic-controls button,
+.traffic-ip,
+.traffic header,
+.traffic footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.traffic-metrics span {
+  color: var(--muted-foreground);
+}
+.traffic-metrics strong {
+  display: block;
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.8px;
+}
+.traffic-rankings {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin: 24px 0 32px;
+}
+.traffic-rankings section,
+.traffic-list {
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  padding: 18px;
+}
+.admin-editorial .traffic h2 {
+  font:
+    600 17px/1.4 "Inter Variable",
+    sans-serif;
+  letter-spacing: -0.25px;
+  margin: 0;
+  color: var(--foreground);
+}
+.traffic-rankings button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 32px;
+  margin-top: 8px;
+  gap: 10px;
+  font-size: 13px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: linear-gradient(to right, #a3c9ff20 var(--share), transparent var(--share));
+}
+.traffic-rankings button:hover,
+.traffic-event summary:hover,
+.traffic-ip,
+.traffic-controls button:hover {
+  color: var(--primary);
+}
+.traffic-rankings span,
+.traffic-event b,
+.traffic-event small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.traffic-controls {
+  flex-wrap: wrap;
+}
+.route-traffic select,
+.traffic-controls label {
+  border: 1px solid var(--border);
+  background: var(--card);
+  font:
+    500 14px "Inter Variable",
+    sans-serif;
+  color: var(--foreground);
+  border-radius: 10px;
+  height: 38px;
+  padding: 0 10px;
+  min-width: 0;
+}
+.traffic-controls label {
+  flex: 1;
+  display: flex;
+  padding-right: 0;
+}
+.traffic-controls input {
+  width: 100%;
+  min-width: 0;
+  background: transparent;
+}
+.traffic-controls button,
+.traffic-ip {
+  justify-content: center;
+  min-width: 40px;
+  min-height: 38px;
+}
+.traffic-ip {
+  overflow-wrap: anywhere;
+}
+.traffic header {
+  margin: 24px 0 12px;
+  justify-content: space-between;
+}
+.traffic-list {
+  padding: 0 18px;
+}
+.traffic-labels,
+.traffic-event summary {
+  display: grid;
+  grid-template-columns: 78px 1fr 1.3fr 1fr 1.5fr 16px;
+  gap: 14px;
+  align-items: center;
+  padding: 14px 0;
+}
+.traffic-event {
+  border-top: 1px solid var(--border);
+}
+.traffic-event summary {
+  list-style: none;
+  cursor: pointer;
+}
+.traffic-event summary::-webkit-details-marker {
+  display: none;
+}
+.traffic-event[open] summary svg {
+  transform: rotate(180deg);
+}
+.traffic-event span {
+  min-width: 0;
+}
+.traffic-event b {
+  font-weight: 500;
+}
+.traffic-event small {
+  margin-top: 3px;
+}
+.traffic-event .agent-label {
+  color: #ebc481;
+}
+.traffic-detail {
+  padding: 6px 0 20px;
+  overflow-wrap: anywhere;
+}
+.traffic-detail dl {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+.traffic-detail dl div:last-child {
+  grid-column: 1/-1;
+}
+.traffic footer {
+  justify-content: center;
+  margin-top: 20px;
+}
+@container (max-width: 790px) {
+  .traffic-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+  .traffic-metrics strong {
+    font-size: 28px;
+  }
+  .traffic-rankings {
+    display: flex;
+    gap: 10px;
+    overflow: auto;
+    scroll-snap-type: x mandatory;
+    margin: 16px 0;
+  }
+  .traffic-rankings section {
+    flex: 0 0 min(86%, 280px);
+    scroll-snap-align: start;
+    padding: 14px;
+  }
+  .traffic-rankings button {
+    min-height: 40px;
+  }
+  .traffic-controls label {
+    flex-basis: 100%;
+    height: 44px;
+    font-size: 16px;
+  }
+  .traffic-controls select {
+    flex: 1;
+    height: 44px;
+    padding-inline: 6px;
+  }
+  .traffic-controls button {
+    min-height: 42px;
+  }
+  .traffic-labels {
+    display: none;
+  }
+  .traffic-list {
+    padding: 0 12px;
+  }
+  .traffic-event:first-of-type {
+    border: 0;
+  }
+  .traffic-event summary {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 16px;
+    gap: 10px;
+    font-size: 13px;
+  }
+  .traffic-event summary span:first-child {
+    grid-area: 1/1/2/3;
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+  }
+  .traffic-event summary svg {
+    grid-area: 1/3;
+  }
+  .traffic-event summary span:nth-child(3),
+  .traffic-event summary span:nth-child(5) {
+    grid-column: 2/4;
+  }
+  .traffic-detail dl {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+}
+@media (max-width: 600px) {
+  .route-traffic .editorial-actions select {
+    font-size: 13px;
+    padding-inline: 4px;
+    height: 42px;
+  }
+}

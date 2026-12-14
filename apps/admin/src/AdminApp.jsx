@@ -14,7 +14,7 @@ import {
   ArrowUp, ArrowDown, GripVertical,
   Download,
   ExternalLink,
-  Files, Images, LayoutDashboard, ListTree, NotebookText, PanelLeft, Plus, Settings2,
+  Activity, Files, Images, LayoutDashboard, ListTree, NotebookText, PanelLeft, Plus, Settings2,
   Trash2,
 } from "lucide-react";
 import {
@@ -61,6 +61,8 @@ const MemoryEditor = lazy(() => import("./MemoryEditor.jsx").then(m => ({ defaul
 const PagesWorkspace = lazy(() => import("./workspace.jsx").then(m => ({ default: m.PagesWorkspace })));
 const MediaLibrary = lazy(() => import("./MediaWorkspace.jsx").then(m => ({ default: m.MediaLibrary })));
 
+const Traffic = lazy(() => import("./Traffic.jsx"));
+
 const routes = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { id: "memory", label: "Memories", icon: NotebookText },
@@ -69,6 +71,7 @@ const routes = [
   { id: "page-editor", hidden: true },
   { id: "attachments", label: "Media library", icon: Images },
   { id: "menus", label: "Navigation", icon: ListTree },
+  { id: "traffic", label: "Traffic", icon: Activity },
   { id: "settings", label: "Settings", icon: Settings2 },
 ];
 
@@ -1838,6 +1841,8 @@ function LoadingState() {
 
 function AdminRoute(props) {
   switch (props.route) {
+    case "traffic":
+      return <Traffic request={v1Api} timezone={props.data.settings.timezone} />;
     case "memory":
       return <MemoryView key={props.newDraftVersion} {...props} />;
     case "memory-editor":

@@ -1,3 +1,4 @@
+import { trafficReport } from "./traffic.js";
 import { validateSession } from "./auth.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import {
@@ -132,6 +133,7 @@ export function createApiV1Router(dependencies: ApiDependencies = {}) {
   router.add("DELETE", "/api/v1/memories/:id", (context) => memories.archive(context));
   router.add("GET", "/api/v1/search", (context) => search.search(context));
   router.add("POST", "/api/v1/agent", (context) => agent.answer(context));
+  router.add("GET", "/api/v1/traffic", trafficReport);
   router.add("GET", "/api/v1/dashboard", (context) => dashboard.summary(context));
   router.add("GET", "/api/v1/users", (context) => users.list(context));
   router.add("GET", "/api/v1/comments", (context) => comments.list(context));
