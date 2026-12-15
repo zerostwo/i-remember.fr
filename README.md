@@ -24,6 +24,10 @@ Pin a filtered view for later or reopen a recent draft from the sidebar.
 Drafts save automatically. Use **Publish** to make a draft live and **Save
 changes** to update a published entry.
 
+**Memory date** is private. Choose the original day, or leave a draft undated
+to use the day of first publication in the site's configured time zone.
+Editing an older published memory leaves a missing date blank.
+
 ### Inspect traffic
 
 **Traffic → Sessions** shows visits in Los Angeles time. Expand a session to
@@ -47,6 +51,11 @@ it and see where it is used. Follow a reference to edit the story, then return
 to the same file. Select files in gallery order when adding them to a memory.
 The first item is the cover. Removing a file from a gallery keeps it in the
 library. Only unused managed files can be permanently deleted.
+
+In the Memory editor, choose **Crop photo** under Media. Drag the photo or
+use the arrow keys, adjust the zoom, then choose **Apply crop**. Drafts save
+automatically. For a published memory, choose **Save changes**. Each card has
+its own framing. Opening a photo still shows the complete image.
 
 ![The media library with a photo used in a memory and a page](docs/images/media-library.webp)
 

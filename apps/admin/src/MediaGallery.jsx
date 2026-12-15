@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Ellipsis, GripVertical, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Crop, Ellipsis, GripVertical, X } from "lucide-react";
+import { PhotoCrop } from "./PhotoCrop.jsx";
 import { DropdownMenu } from "radix-ui";
 import { MediaThumbnail, MediaPreview } from "./MediaPreview.jsx";
 import { assetName, orderGallery } from "./media-model.js";
@@ -46,6 +47,7 @@ function GalleryActions({ asset, index, locked, move, last, remove }) {
 
 export function MediaGallery({ attachments, onChange, locked }) {
   const [preview, setPreview] = useState(null);
+  const [cropping, setCropping] = useState(null);
   const [drop, setDrop] = useState(null);
   const grid = useRef(null);
   function move(index, destination) {
@@ -71,7 +73,7 @@ export function MediaGallery({ attachments, onChange, locked }) {
               aria-label={"Preview " + assetName(asset)}
               onClick={() => setPreview(asset)}
             >
-              <MediaThumbnail asset={asset} cover={index === 0} />
+              <MediaThumbnail asset={asset} card cover={index === 0} />
             </button>
             <div className="media-gallery-actions">
               {attachments.length > 1 && (
@@ -110,6 +112,18 @@ export function MediaGallery({ attachments, onChange, locked }) {
                 </button>
               )}
               <span>{assetName(asset)}</span>
+              {asset.type?.startsWith("image/") && (
+                <button
+                  type="button"
+                  className="gallery-crop"
+                  disabled={locked}
+                  aria-label={"Crop photo " + (index + 1)}
+                  title="Crop photo"
+                  onClick={() => setCropping(index)}
+                >
+                  <Crop size={16} />
+                </button>
+              )}
               <GalleryActions
                 {...{ asset, index, locked, move }}
                 last={index === attachments.length - 1}
@@ -120,6 +134,21 @@ export function MediaGallery({ attachments, onChange, locked }) {
         ))}
       </ol>
       {preview && <MediaPreview asset={preview} onClose={() => setPreview(null)} />}
+      {cropping !== null && attachments[cropping] && (
+        <PhotoCrop
+          asset={attachments[cropping]}
+          locked={locked}
+          onClose={() => setCropping(null)}
+          onApply={(cardCrop) => {
+            onChange(
+              attachments.map((item, i) =>
+                i === cropping ? { ...item, metadata: { ...item.metadata, cardCrop } } : item,
+              ),
+            );
+            setCropping(null);
+          }}
+        />
+      )}
     </>
   );
 }

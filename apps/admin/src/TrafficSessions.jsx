@@ -225,9 +225,9 @@ export function TrafficSessions({ rows, request, refresh, onIp, onSource }) {
   return (
     <div className="session-table">
       <div className="session-columns">
-        <span>Client & IP location</span>
-        <span>Source</span>
-        <span>Started · Los Angeles</span>
+        <span>Client & location</span>
+        <span>Source & IP</span>
+        <span>Started</span>
         <span>Steps</span>
         <span>Visible time</span>
       </div>

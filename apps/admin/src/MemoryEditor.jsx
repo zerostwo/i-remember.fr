@@ -227,13 +227,19 @@ export function MemoryEditor({
         attachmentsDirty: snapshot.attachments !== baseline?.attachments,
       });
       // Use the relation IDs assigned by the server on subsequent gallery edits.
-      const canonical = { ...snapshot, attachments: saved.attachments };
+      const canonical = {
+        ...snapshot,
+        memoryDate: saved.memoryDate,
+        attachments: saved.attachments,
+      };
       const current = editing.current;
       const next =
         current === snapshot
           ? canonical
           : {
               ...current,
+              memoryDate:
+                current.memoryDate === snapshot.memoryDate ? saved.memoryDate : current.memoryDate,
               attachments:
                 current.attachments === snapshot.attachments
                   ? saved.attachments
@@ -294,6 +300,11 @@ export function MemoryEditor({
   }
   const busy = uploading || savingMemory;
   const publish = status === "pending";
+  const usePublicationDate = publish && !record?.metadata?.previouslyPublished;
+  const dateHelp =
+    usePublicationDate && !draft.memoryDate
+      ? `Defaults to the day you publish (${siteSettings.timezone}).`
+      : "Only you can see this date.";
   const statusText = uploading
     ? "Uploading…"
     : savingMemory
@@ -363,6 +374,7 @@ export function MemoryEditor({
       {dateDialog && (
         <MemoryDateDialog
           local
+          usePublicationDate={usePublicationDate}
           value={draft.memoryDate}
           title="Memory date"
           onClose={() => setDateDialog(false)}
@@ -461,9 +473,10 @@ export function MemoryEditor({
           id="memory-publishing"
           ref={inspector}
         >
-          <h2>Publishing</h2>
           <div className="inspector-row">
-            Status <span className={"archive-status is-" + status}>{statuses[status]}</span>
+            <h2>Publishing</h2>
+            <span className="sr-only">Status</span>{" "}
+            <span className={"archive-status is-" + status}>{statuses[status]}</span>
           </div>
           <div className="inspector-field memory-date-field">
             <span>Memory date</span>
@@ -486,7 +499,7 @@ export function MemoryEditor({
                 </button>
               )}
             </div>
-            <p>Only you can see this date.</p>
+            <p>{dateHelp}</p>
           </div>
           <label className="inspector-field memory-audience">
             {publish ? "Visibility after publishing" : "Visibility"}
@@ -546,19 +559,21 @@ export function MemoryEditor({
               />
             </label>
           </details>
-          <button type="button" className="editorial-public-link" onClick={showPreview}>
-            Preview memory <ArrowUpRight size={15} />
-          </button>
-          {status === "published" && record.visibility !== "PRIVATE" && (
-            <a
-              className="editorial-public-link"
-              href={record.publicUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open on site <ExternalLink size={14} />
-            </a>
-          )}
+          <div className="memory-links">
+            <button type="button" className="editorial-public-link" onClick={showPreview}>
+              Preview memory <ArrowUpRight size={15} />
+            </button>
+            {status === "published" && record.visibility !== "PRIVATE" && (
+              <a
+                className="editorial-public-link"
+                href={record.publicUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open on site <ExternalLink size={14} />
+              </a>
+            )}
+          </div>
         </aside>
       </form>
       <Modal
@@ -576,8 +591,11 @@ export function MemoryEditor({
       >
         {intent === "published" && (
           <div className="publish-review">
-            {draft.attachments[0] && <MediaThumbnail asset={draft.attachments[0]} />}
+            {draft.attachments[0] && <MediaThumbnail asset={draft.attachments[0]} card />}
             <strong>{draft.title}</strong>
+            {usePublicationDate && !draft.memoryDate && (
+              <p className="admin-field-help">{dateHelp}</p>
+            )}
             <label>
               Visibility
               <select

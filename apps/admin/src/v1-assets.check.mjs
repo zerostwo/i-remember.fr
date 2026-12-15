@@ -99,6 +99,8 @@ const live = {
 assert.equal(mediaKind(live), "live");
 assert.equal(mediaThumbnailUrl(live), "/preview.jpg");
 assert.equal(mediaThumbnailUrl(photo), "/uploads/posts/revival-abc-123/thumb.jpg");
+assert.equal(mediaThumbnailUrl(libraryRecord), "/uploads/posts/revival-abc-123/thumb.jpg");
+assert.equal(mediaThumbnailUrl(libraryRecord, { card: true }), photo.url);
 assert.equal(mediaThumbnailUrl({ type: "image/png", url: "/uploads/admin/cover.png" }),
   "/uploads/admin/cover.png?thumbnail=1");
 assert.equal(mediaThumbnailUrl({ type: "video/mp4", url: "/uploads/video.mp4" }), undefined);

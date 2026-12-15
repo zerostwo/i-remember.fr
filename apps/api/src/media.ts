@@ -55,13 +55,16 @@ export function inlineMediaUrls(content: string) {
 
 export async function registerMedia(tx: any, input: AttachmentInput) {
   const identity = mediaIdentity(input.url);
+  // A card composition belongs to one attachment, never to the reusable file.
+  const metadata = input.metadata && { ...input.metadata };
+  if (metadata) delete metadata.cardCrop;
   const asset = await tx.mediaAsset.upsert({
     where: { identity },
     create: {
       identity,
       url: input.url,
       type: input.type || "application/octet-stream",
-      metadata: input.metadata as any,
+      metadata: metadata as any,
     },
     // A real UPDATE holds the same row lock used by deletion until references commit.
     update: { updatedAt: new Date() },

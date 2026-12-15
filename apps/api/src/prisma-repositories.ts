@@ -24,6 +24,7 @@ import type {
 } from "./domain.js";
 import { ApiError } from "./errors.js";
 import { registerMedia, syncMediaReferences } from "./media.js";
+import { publicationDate } from "./publication-date.js";
 import type {
   AssetRepository,
   AssetListQuery,
@@ -459,7 +460,7 @@ export class PrismaMemoryRepository implements MemoryRepository {
     });
   }
 
-  async update(id: string, input: MemoryUpdateInput) {
+  async update(id: string, input: MemoryUpdateInput, publicationZone?: string) {
     try {
       return await this.db.$transaction(async (tx) => {
         const [locked] = await tx.$queryRaw<{ id: string }[]>`
@@ -488,6 +489,16 @@ export class PrismaMemoryRepository implements MemoryRepository {
           }
           if (!reserved) await tx.memoryLink.create({ data: { publicId: input.publicId, memoryId: existing.id } });
         }
+        // Decide under the row lock. Saving an existing live entry (including
+        // clearing its date) must never turn into a new publication.
+        const metadata = { ...(input.metadata ?? existing.metadata) };
+        if (existing.metadata?.previouslyPublished || (existing.status === "NORMAL" && !published)) {
+          metadata.previouslyPublished = true;
+        }
+        let date = input.memoryDate === undefined ? existing.memoryDate : input.memoryDate;
+        if (publicationZone && published && existing.status !== "NORMAL" && !date && !metadata.previouslyPublished) {
+          date = publicationDate(publicationZone);
+        }
         const data: any = {
           updatedAt: new Date(Math.max(Date.now(), existing.updatedAt.getTime() + 1)),
           publicId: input.publicId,
@@ -501,11 +512,7 @@ export class PrismaMemoryRepository implements MemoryRepository {
           longitude: input.longitude,
           emotion: input.emotion,
           status: input.status,
-          metadata: memoryMetadata(
-            content,
-            input.metadata ?? existing.metadata ?? undefined,
-            input.memoryDate === undefined ? existing.memoryDate : input.memoryDate,
-          ),
+          metadata: memoryMetadata(content, metadata, date),
           embedding: input.embedding as any,
           aiSummary: input.aiSummary,
           knowledgeGraph: input.knowledgeGraph as any,

@@ -26,6 +26,7 @@ import {
   mediaThumbnailUrl,
 } from "./media-model.js";
 import { v1AssetPreviewUrls } from "./v1-assets.js";
+import { cropFrame, cropStyle } from "../../../packages/content/src/card-crop.js";
 
 const icons = { image: Image, video: Video, audio: AudioLines, live: CircleDotDashed, file: File };
 function durationLabel(seconds) {
@@ -34,15 +35,26 @@ function durationLabel(seconds) {
     : "";
 }
 
-export function MediaThumbnail({ asset, cover, order }) {
+export function MediaThumbnail({ asset, cover, order, card = false }) {
   const kind = mediaKind(asset);
   const Icon = icons[kind];
-  const src = mediaThumbnailUrl(asset);
+  const frame =
+    card && (kind === "image" || kind === "live") && cropFrame(asset.metadata?.cardCrop);
+  const src = frame ? v1AssetPreviewUrls(asset).preview : mediaThumbnailUrl(asset, { card });
   const [failed, setFailed] = useState(null);
   return (
     <span className={`admin-media-thumb is-${kind}`} aria-hidden="true">
       {src && failed !== src ? (
-        <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailed(src)} />
+        <img
+          src={src}
+          style={
+            frame ? { position: "absolute", maxWidth: "none", ...cropStyle(frame) } : undefined
+          }
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(src)}
+        />
       ) : (
         <Icon size={32} strokeWidth={1.25} />
       )}

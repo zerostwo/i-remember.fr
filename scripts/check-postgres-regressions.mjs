@@ -7,6 +7,7 @@ import {
   tagSlug,
 } from "../apps/api/dist/prisma-repositories.js";
 import { MemoryService } from "../apps/api/dist/services.js";
+import { publicationDate } from "../apps/api/dist/publication-date.js";
 import { memoryInput, memoryPatchInput } from "../apps/api/dist/validation.js";
 import { syncV1Memory, v1MemoryPayload } from "../apps/admin/src/v1-memory.js";
 // Explicit opt-in: this suite writes disposable records and must use a test database.
@@ -21,13 +22,31 @@ const prefix = `regression-${randomBytes(6).toString("hex")}`;
 const admin = { role: "ADMIN" },
   anonymous = { role: "ANONYMOUS" };
 const service = new MemoryService(repository, {
-  current: async () => ({ anonymousSubmissions: true }),
+  current: async () => ({ anonymousSubmissions: true, timezone: "America/Los_Angeles" }),
 });
 const attachments = [
   { url: `/${prefix}/photo.png`, type: "image/png", metadata: { caption: "Original" } },
   { url: `/${prefix}/note.pdf`, type: "application/pdf" },
 ];
 try {
+  const midnight = new Date("2026-01-01T07:59:59Z");
+  assert.equal(publicationDate("America/Los_Angeles", midnight), "2025-12-31");
+  assert.equal(publicationDate("Asia/Shanghai", midnight), "2026-01-01");
+  const localDay = (record) => publicationDate("America/Los_Angeles", record.updatedAt);
+  const instant = await service.create(admin, memoryInput({ title: prefix + "-date", content: "Immediate" }));
+  assert.equal(instant.memoryDate, localDay(instant));
+  const visitor = await service.create(anonymous, memoryInput({ title: prefix + "-date", content: "Guest" }));
+  assert.equal(visitor.memoryDate, localDay(visitor));
+  const dated = await service.create(admin, memoryInput({
+    title: prefix + "-date", content: "Backdated", memoryDate: "2012-02-29", status: "PENDING",
+  }));
+  assert.equal((await service.update(admin, dated.publicId, { status: "NORMAL" })).memoryDate, "2012-02-29");
+  const clearedDate = await service.update(admin, dated.publicId, { status: "NORMAL", memoryDate: null });
+  assert.equal(clearedDate.memoryDate, null);
+  await service.update(admin, dated.publicId, { status: "PENDING" });
+  assert.equal((await service.update(admin, dated.publicId, { status: "NORMAL" })).memoryDate, null);
+  const old = await repository.create({ title: prefix + "-date", content: "Undated legacy entry" });
+  assert.equal((await service.update(admin, old.publicId, { content: "Revised", status: "NORMAL" })).memoryDate, null);
   const editor = {
     draftKey: randomUUID(), title: prefix, bodyMarkdown: "First text", status: "pending",
     visibility: "UNLISTED", defaultLanguage: "en", attachments: [],
@@ -71,6 +90,7 @@ try {
   const draft = await service.create(admin, memoryInput({
     title: prefix, content: "", status: "PENDING", visibility: "UNLISTED",
   }));
+  assert.equal(draft.memoryDate, null);
   assert.equal(await service.get(anonymous, draft.publicId), null);
   await assert.rejects(
     service.update(admin, draft.publicId, { status: "NORMAL" }),
@@ -84,6 +104,7 @@ try {
   assert.equal(competing.filter(result => result.status === "fulfilled").length, 1);
   assert.equal(competing.find(result => result.status === "rejected").reason.code, "memory_changed");
   const published = await service.get(anonymous, draft.publicId);
+  assert.equal(published.memoryDate, localDay(published));
   const viewed = await service.view(draft.publicId);
   assert.equal(viewed.updatedAt.toISOString(), published.updatedAt.toISOString());
   const cleared = await service.update(admin, draft.publicId, memoryPatchInput({

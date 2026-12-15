@@ -1,3 +1,4 @@
+import { publicationDate } from "./publication-date.js";
 import { join } from "node:path";
 import { access, readdir, readFile, stat } from "node:fs/promises";
 import { adminMediaMetadata, mediaIdentity, mediaStorageKey } from "./media.js";
@@ -263,12 +264,17 @@ export class MemoryService {
         publicId: undefined,
         authorId: undefined,
         metadata: { ...input.metadata, source: "public-submission" },
+        memoryDate: publicationDate(settings.timezone),
         visibility: "PUBLIC",
         status: "NORMAL",
         embedding: undefined,
         aiSummary: undefined,
         knowledgeGraph: undefined,
       });
+    }
+    if ((!input.status || input.status === "NORMAL") && !input.memoryDate) {
+      const { timezone } = await this.runtimeSettings.current();
+      return this.memories.create({ ...input, memoryDate: publicationDate(timezone) });
     }
     return this.memories.create(input);
   }
@@ -280,9 +286,11 @@ export class MemoryService {
     return this.memories.incrementView(id);
   }
 
-  update(principal: Principal, id: string, input: MemoryUpdateInput) {
+  async update(principal: Principal, id: string, input: MemoryUpdateInput) {
     requireRole(principal, ["ADMIN"]);
-    return this.memories.update(id, input);
+    const zone = input.status === "NORMAL" && !input.memoryDate
+      ? (await this.runtimeSettings.current()).timezone : undefined;
+    return this.memories.update(id, input, zone);
   }
 
   archive(principal: Principal, id: string) {

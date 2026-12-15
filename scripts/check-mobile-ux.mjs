@@ -78,6 +78,8 @@ for (const [name, classes] of [
 }
 
 const adminCss = await read("apps/admin/src/admin.css");
+assert.match(adminCss, /^:root\s*\{[^}]*overscroll-behavior-y:\s*none\s*;/m);
+assert.doesNotMatch(adminCss, /^(?:html|body|:root)\s*\{[^}]*overflow(?:-y)?:\s*(?:hidden|clip)/m);
 assert.match(adminCss, /--admin-visual-viewport-height/);
 assert.match(adminCss, /env\(safe-area-inset-top/);
 assert.match(adminCss, /env\(safe-area-inset-bottom/);

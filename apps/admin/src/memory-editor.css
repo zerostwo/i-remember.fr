@@ -30,8 +30,8 @@
 .admin-editorial .memory-editor {
   max-width: 1165px;
   margin: auto;
-  grid-template-columns: minmax(0, 1fr) minmax(250px, 29.4%);
-  gap: clamp(30px, 5.5vw, 80px);
+  grid-template-columns: minmax(0, 1fr) minmax(254px, 30%);
+  gap: clamp(24px, 3.2vw, 48px);
 }
 .memory-editor .editorial-document,
 .memory-editor .editorial-inspector,
@@ -40,26 +40,34 @@
 }
 .admin-editorial .memory-editor .editorial-inspector {
   display: block;
-  margin-top: 6px;
-  padding-left: clamp(20px, 2.2vw, 32px);
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
   min-width: 0;
 }
 .admin-editorial .memory-editor .editorial-inspector h2:first-child {
-  font-size: 17px;
-  margin-bottom: 12px;
+  font-size: 16px;
+  margin: 0;
 }
 .memory-editor .inspector-row {
-  min-height: 55px;
+  border: 0;
+  min-height: 28px;
   color: var(--muted-foreground);
 }
 .memory-editor .inspector-row .archive-status {
-  color: var(--foreground);
+  color: var(--primary);
+  background: #a3c9ff12;
+  padding: 4px 9px;
+  font-size: 12px;
+  border-radius: 8px;
   font-weight: 500;
 }
 .memory-editor .inspector-field {
   display: grid;
-  gap: 12px;
-  margin-top: 26px;
+  gap: 7px;
+  margin-top: 19px;
   padding: 0;
   font-size: 14px;
   font-weight: 500;
@@ -78,7 +86,7 @@
   min-height: 44px;
   align-items: center;
   padding: 0;
-  background: var(--card);
+  background: var(--background);
   color: var(--foreground);
   border: 1px solid var(--border);
   border-radius: 9px;
@@ -111,11 +119,12 @@
 }
 .memory-editor .editorial-advanced {
   border-top: 1px solid var(--border);
-  margin-top: 27px;
+  margin-top: 18px;
   margin-bottom: 9px;
 }
 .memory-editor .editorial-advanced summary {
-  min-height: 60px;
+  min-height: 48px;
+  border: 0;
   font-weight: 500;
 }
 .memory-editor .editorial-advanced summary::after {
@@ -124,16 +133,32 @@
 .memory-editor .editorial-advanced[open] summary svg {
   transform: rotate(90deg);
 }
-.memory-editor .editorial-public-link {
-  margin-right: 16px;
+.memory-links {
+  display: grid;
+  gap: 4px;
+}
+.memory-editor .memory-links .editorial-public-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 38px;
+  padding: 0 10px;
+  margin: 0;
+  border-radius: 8px;
+  color: var(--primary);
+}
+.memory-links .editorial-public-link:hover {
+  background: var(--secondary);
 }
 .memory-editor .editorial-document .admin-writing-field {
   gap: 0;
   container-type: inline-size;
 }
 .memory-editor .admin-writing-header {
-  margin: 0 16px 0 0;
-  padding-right: 18px;
+  margin: 0 10px 0 0;
+  padding: 0;
+  border: 0;
 }
 .memory-editor .admin-writing-header > div {
   display: flex;
@@ -189,7 +214,7 @@
   margin: 0;
 }
 .memory-editor .card-viewport {
-  margin-top: 18px;
+  margin-block: 18px 20px;
 }
 .memory-editor .admin-writing-footer {
   display: none;
@@ -210,14 +235,14 @@
   box-shadow: none;
 }
 .admin-editorial .memory-editor textarea.editorial-title {
-  margin: 42px 0 20px;
+  margin: 28px 0 16px;
   font-size: clamp(32px, 5.7cqi, 42px);
   font-weight: 500;
   letter-spacing: -0.02em;
 }
 .admin-editorial .memory-editor textarea.admin-writing-input {
   margin: 0 0 28px;
-  min-height: 12em;
+  min-height: 9em;
   max-height: 65dvh;
   font-size: 19px;
   color: #d4d5da;
@@ -323,23 +348,21 @@
   }
   .admin-editorial .memory-editor .editorial-inspector {
     display: none;
-    padding: 0;
+    padding: 14px;
     margin: 0;
-    border: 0;
   }
   .admin-editorial .memory-editor .editorial-inspector.is-open {
     display: block;
   }
   .admin-editorial .memory-editor .inspector-row {
-    min-height: 44px;
+    min-height: 28px;
   }
   .admin-editorial .memory-editor .inspector-field {
     margin-top: 16px;
   }
   .admin-editorial .memory-editor .mobile-inspector-toggle {
     display: flex;
-    min-height: 66px;
-    border-top: 1px solid var(--border);
+    min-height: 56px;
     margin-top: 22px;
     font-size: 15px;
     font-weight: 500;
@@ -369,7 +392,7 @@
     margin-bottom: 20px;
   }
   .admin-editorial .memory-editor textarea.admin-writing-input {
-    min-height: 11em;
+    min-height: 9em;
     max-height: 54dvh;
     font-size: 17px;
     line-height: 1.72;
@@ -400,4 +423,7 @@
   .memory-editor .admin-writing-field > .preview-modes {
     gap: 2px;
   }
+}
+.publish-review .admin-field-help {
+  grid-column: 1 / -1;
 }

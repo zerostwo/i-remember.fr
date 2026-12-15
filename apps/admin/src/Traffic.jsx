@@ -190,7 +190,7 @@ export default function Traffic({ request }) {
   return (
     <EditorialLayout
       title="Traffic"
-      description="Explore visits and page history in Los Angeles time."
+      description="Browse visits, page history and individual requests."
       action={
         <>
           {select("days", "Time range", {
@@ -211,13 +211,49 @@ export default function Traffic({ request }) {
       }
     >
       <div className="traffic" aria-busy={busy}>
-        <div className="traffic-tabs" role="group" aria-label="Traffic view">
-          <button aria-pressed={sessions} onClick={() => switchView("sessions")}>
-            Sessions
-          </button>
-          <button aria-pressed={!sessions} onClick={() => switchView("requests")}>
-            Requests
-          </button>
+        <div className="traffic-toolbar">
+          <div className="traffic-tabs" role="group" aria-label="Traffic view">
+            <button aria-pressed={sessions} onClick={() => switchView("sessions")}>
+              Sessions
+            </button>
+            <button aria-pressed={!sessions} onClick={() => switchView("requests")}>
+              Requests
+            </button>
+          </div>
+          <form
+            className="traffic-controls"
+            onSubmit={(e) => {
+              e.preventDefault();
+              change({ q: search.trim() });
+            }}
+          >
+            <label>
+              <input
+                aria-label="Search traffic"
+                type="search"
+                placeholder={
+                  sessions ? "Search IP, source, client or page" : "IP, path, source or client"
+                }
+                maxLength={100}
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  if (!e.target.value && filters.q) change({ q: "" });
+                }}
+              />
+              <button aria-label="Search traffic" type="submit">
+                <Search size={17} />
+              </button>
+            </label>
+            {select("category", "Client type", { "": "All clients", ...categories })}
+            {!sessions && select("kind", "Event type", { "": "All events", ...kinds })}
+            {active && (
+              <button type="button" onClick={() => change(clear)}>
+                <X size={15} />
+                Reset
+              </button>
+            )}
+          </form>
         </div>
         {error && <p role="alert">{error}</p>}
         {data && !data.enabled && <p>Traffic recording is disabled.</p>}
@@ -255,40 +291,6 @@ export default function Traffic({ request }) {
             </div>
           </>
         )}
-        <form
-          className="traffic-controls"
-          onSubmit={(e) => {
-            e.preventDefault();
-            change({ q: search.trim() });
-          }}
-        >
-          <label>
-            <input
-              aria-label="Search traffic"
-              type="search"
-              placeholder={
-                sessions ? "Search IP, source, client or page" : "IP, path, source or client"
-              }
-              maxLength={100}
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                if (!e.target.value && filters.q) change({ q: "" });
-              }}
-            />
-            <button aria-label="Search traffic" type="submit">
-              <Search size={17} />
-            </button>
-          </label>
-          {select("category", "Client type", { "": "All clients", ...categories })}
-          {!sessions && select("kind", "Event type", { "": "All events", ...kinds })}
-          {active && (
-            <button type="button" onClick={() => change(clear)}>
-              <X size={15} />
-              Reset
-            </button>
-          )}
-        </form>
         {filters.dimension && (
           <button className="traffic-ip" onClick={() => change({ dimension: "", value: "" })}>
             {filters.dimension === "countries" ? country(filters.value) : filters.value}

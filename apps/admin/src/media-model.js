@@ -34,8 +34,11 @@ export function assetName(asset = {}) {
 }
 
 // Older memory attachments predate the library's derived thumbnail field.
-export function mediaThumbnailUrl(asset) {
+export function mediaThumbnailUrl(asset, { card = false } = {}) {
   if (!["image", "live"].includes(mediaKind(asset))) return asset.metadata?.posterUrl;
+  // Public submissions already have a square card file. The library thumbnail
+  // is a separate center crop and can omit the subject the author picked.
+  if (card && asset.metadata?.crop && asset.url) return asset.url;
   if (asset.metadata?.thumbnailUrl) return asset.metadata.thumbnailUrl;
   const identity = v1AssetIdentity(asset);
   if (/^\/uploads\/posts\/revival-[a-z0-9-]+$/i.test(identity)) return identity + "/thumb.jpg";

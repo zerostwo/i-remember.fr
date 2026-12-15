@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Adjust square photo framing per memory in the admin, with touch, mouse and
+  keyboard controls. Keep full photos and other uses of the same file intact.
+- Default an undated memory to the site's local calendar day on first publication.
+
 - Play music inside a memory with a tilted star field that responds to bass
   accents, midrange and treble. New audio covers use the same star positions.
 
@@ -36,6 +40,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   writing, consent choice, uploaded attachments and crop positions.
 
 ### Fixed
+
+- Keep the public galaxy and admin sidebar steady at vertical scroll boundaries
+  while preserving normal scrolling, zoom and gallery controls.
+- Align the account menu, label Dashboard shortcuts and tighten the Traffic
+  and Memory editor layouts on desktop and mobile.
 
 - Keep the galaxy and direct memory links usable with WebP covers and missing
   images. Hide previous search feedback during submission and clarify upload

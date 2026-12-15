@@ -533,18 +533,21 @@
     return { element: root, reset: function () { clearTimeout(idleTimer); root.classList.remove("controls-hidden", "is-seeking"); if (document.fullscreenElement === root) document.exitFullscreen().catch(function () {}); }, focus: function () { root.focus({ preventScroll: true }); } };
   }
   function galleryContrast(card, controls) {
-    var source, sequence = 0;
+    var source, frame, sequence = 0;
     var canvas = document.createElement("canvas"); canvas.width = canvas.height = 64;
     var context = canvas.getContext("2d", { willReadFrequently: true });
     function update() {
       if (!source || !context || controls.hidden) return;
       var bounds = card.getBoundingClientRect(); if (!bounds.width || !bounds.height) return;
-      // Match the centered background-size: cover crop, then sample each control's own area.
+      // Sample the same visible portion of the original as the card.
       var scale = Math.max(bounds.width / source.naturalWidth, bounds.height / source.naturalHeight);
-      var width = bounds.width / scale, height = bounds.height / scale;
+      var width = frame ? source.naturalWidth / frame.width : bounds.width / scale;
+      var height = frame ? source.naturalHeight / frame.height : bounds.height / scale;
+      var left = frame ? frame.left * width : (source.naturalWidth - width) / 2;
+      var top = frame ? frame.top * height : (source.naturalHeight - height) / 2;
       try {
         context.fillStyle = "#000"; context.fillRect(0, 0, 64, 64);
-        context.drawImage(source, (source.naturalWidth - width) / 2, (source.naturalHeight - height) / 2, width, height, 0, 0, 64, 64);
+        context.drawImage(source, left, top, width, height, 0, 0, 64, 64);
         controls.querySelectorAll("button").forEach(function (control) {
           var rect = control.getBoundingClientRect();
           var x = clamp(Math.round(((rect.left + rect.width / 2 - bounds.left) / bounds.width) * 64) - 1, 0, 61);
@@ -558,7 +561,8 @@
       } catch (_) { /* Cross-origin images keep the legible outlined fallback. */ }
     }
     if (window.ResizeObserver) new ResizeObserver(update).observe(card);
-    return function (url) {
+    return function (url, crop) {
+      frame = crop;
       var request = ++sequence; source = null;
       if (controls.hidden) return;
       controls.querySelectorAll("button").forEach(function (control) { control.style.removeProperty("--gallery-ink"); control.style.removeProperty("--gallery-shadow"); });
@@ -648,7 +652,19 @@
       card.setAttribute("role", isAudio || isLive ? "group" : "button"); card.tabIndex = isAudio ? -1 : 0;
       card.setAttribute("aria-label", isAudio ? label("Audio memory", "Souvenir audio", "音频回忆") : isVideo ? label("Play video", "Lire la vidéo", "播放视频") : label("Open photo", "Ouvrir la photo", "打开照片"));
       image.hidden = isVideo || isAudio; video.hidden = !isVideo; player.element.hidden = !isVideo; audioPlayer.element.hidden = !isAudio;
-      card.style.backgroundImage = 'url("' + photo.image_url.replace(/"/g, "%22") + '")';
+      var frame = photo.card_crop;
+      var cardUrl = frame ? photo.full_image_url : photo.image_url;
+      if (frame) {
+        // CSS background-position percentages refer to the excess image size.
+        var x = frame.width > 1 ? frame.left / (frame.width - 1) : 0;
+        var y = frame.height > 1 ? frame.top / (frame.height - 1) : 0;
+        card.style.setProperty("background-size", frame.width * 100 + "% " + frame.height * 100 + "%", "important");
+        card.style.setProperty("background-position", x * 100 + "% " + y * 100 + "%", "important");
+      } else {
+        card.style.removeProperty("background-size");
+        card.style.removeProperty("background-position");
+      }
+      card.style.backgroundImage = 'url("' + cardUrl.replace(/"/g, "%22") + '")';
       count.textContent = label("Item", "Élément", "项目") + " " + (memoryIndex + 1) + " / " + currentMemory.length;
       if (dots.children.length !== currentMemory.length) {
         dots.replaceChildren();
@@ -659,7 +675,7 @@
         });
       }
       Array.prototype.forEach.call(dots.children, function (dot, index) { dot.setAttribute("aria-pressed", String(index === memoryIndex)); });
-      updateContrast(photo.image_url);
+      updateContrast(cardUrl, frame);
       if (viewer.open && isVideo) { image.removeAttribute("src"); video.poster = photo.full_image_url; video.src = photo.video_url; }
       if (isAudio) { if (viewer.open) viewer.close(); image.removeAttribute("src"); audio.src = photo.audio_url; visualizer.reset(); }
       if (isLive && !viewer.open) live.show(photo);
@@ -696,7 +712,7 @@
   function showMemory(post) {
     installViewer();
     var photos = post.photos && post.photos.length ? post.photos : [{ image_url: post.image_url, full_image_url: post.full_image_url || post.image_url }];
-    currentMemory = photos.slice(0, MAX_VIEW_PHOTOS).map(function (photo) { return { live_photo_url: photo.live_photo_url ? safeImageUrl(photo.live_photo_url) : "", live_download_url: photo.live_download_url ? safeImageUrl(photo.live_download_url) : "", live_crop: photo.live_crop, audio_url: photo.audio_url ? safeImageUrl(photo.audio_url) : "", video_url: photo.video_url ? safeImageUrl(photo.video_url) : "", image_url: safeImageUrl(photo.image_url), full_image_url: safeImageUrl(photo.full_image_url || photo.image_url) }; }).filter(function (photo) { return photo.image_url && photo.full_image_url; });
+    currentMemory = photos.slice(0, MAX_VIEW_PHOTOS).map(function (photo) { return { live_photo_url: photo.live_photo_url ? safeImageUrl(photo.live_photo_url) : "", live_download_url: photo.live_download_url ? safeImageUrl(photo.live_download_url) : "", live_crop: photo.live_crop, card_crop: photo.card_crop, audio_url: photo.audio_url ? safeImageUrl(photo.audio_url) : "", video_url: photo.video_url ? safeImageUrl(photo.video_url) : "", image_url: safeImageUrl(photo.image_url), full_image_url: safeImageUrl(photo.full_image_url || photo.image_url) }; }).filter(function (photo) { return photo.image_url && photo.full_image_url; });
     memoryIndex = 0;
     if (window.SongqiPhotos.renderMemory) window.SongqiPhotos.renderMemory();
   }

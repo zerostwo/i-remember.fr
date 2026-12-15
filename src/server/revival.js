@@ -1,3 +1,4 @@
+import { cropFrame } from "../../packages/content/src/card-crop.js";
 import { submissionTerms } from "./submission-terms.js";
 import { uploadAudio } from "./audio.js";
 import { audioLimits } from "../../packages/config/src/media-limits.js";
@@ -659,17 +660,19 @@ function v1MemoryPhotos(memory) {
   return (memory?.attachments || []).filter(a => /^(image|video|audio)\//.test(String(a.type)))
     .map((a, index) => {
       const key = safeUploadedFileId(a.metadata?.imageKey || a.url?.match(/\/posts\/(revival-[a-z0-9-]+)\//i)?.[1]);
+      const frame = a.type.startsWith("image/") && cropFrame(a.metadata?.cardCrop);
       if (a.metadata?.livePhoto && key) return {
         type: a.type, live_photo_url: `/uploads/posts/${key}/video.mp4`,
         live_download_url: `/uploads/posts/${key}/live-photo.zip`,
-        live_crop: a.metadata.crop || { x: .5, y: .5, zoom: 1 },
+        ...(frame && { card_crop: frame }),
+        live_crop: (frame && a.metadata.cardCrop) || a.metadata.crop || { x: .5, y: .5, zoom: 1 },
         image_url: a.url, full_image_url: legacyImagePath(key, "full"),
         order: Number.isFinite(a.metadata.order) ? a.metadata.order : index };
       if (/^(video|audio)\//.test(String(a.type))) return {
         type: a.type, ...(a.type.startsWith("audio/") ? { audio_url: a.url } : { video_url: a.url }), image_url: a.metadata?.posterUrl || legacyImagePath(key),
         full_image_url: key ? legacyImagePath(key, "full") : a.metadata?.posterUrl,
         order: Number.isFinite(a.metadata?.order) ? a.metadata.order : index };
-      return { image_url: key && !a.metadata?.crop ? `/uploads/posts/${key}/square.jpg` : a.url, full_image_url: key ? legacyImagePath(key, "full") : a.url,
+      return { ...(frame && { card_crop: frame }), image_url: key && !a.metadata?.crop ? `/uploads/posts/${key}/square.jpg` : a.url, full_image_url: key ? legacyImagePath(key, "full") : a.url,
         order: Number.isFinite(a.metadata?.order) ? a.metadata.order : index };
     }).sort((a, b) => a.order - b.order);
 }

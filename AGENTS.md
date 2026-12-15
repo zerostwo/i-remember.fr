@@ -473,3 +473,11 @@ Current backend/product decisions:
   scrolling on the homepage, in the galaxy and with a memory open. Preserve
   mouse movement, wheel and double-click zoom, photo browsing and scrolling
   within long content.
+
+- On 2026-12-15 the owner requested a stable admin shell at scroll boundaries,
+  preserving normal list and editor scrolling. Align the account menu to its
+  trigger, make Dashboard actions recognizable, compact Traffic without losing
+  detail and unify the Memory editor's Media and Publishing sections.
+- On first publication, use the publication day for a missing Memory date.
+  Keep explicitly chosen dates and leave existing records untouched. Allow the
+  owner to frame each card photo independently and preserve full originals.

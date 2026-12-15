@@ -255,8 +255,9 @@ export function AdminSidebar({
             </DropdownMenu.Trigger>
             <DropdownMenu.Content
               className="workspace-account"
-              align="start"
-              side="top"
+              align={compact ? "end" : "center"}
+              side={compact ? "right" : "top"}
+              collisionPadding={8}
               sideOffset={6}
             >
               <DropdownMenu.Item onSelect={() => navigate("settings", "account")}>

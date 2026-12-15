@@ -7,6 +7,9 @@
 
 :root {
   color-scheme: dark;
+  /* The document scrolls normally. Keep sticky chrome still at its boundaries. */
+  overscroll-behavior-y: none;
+  background: #1b1c1e;
 }
 
 html,
@@ -20,6 +23,7 @@ body,
 
 body {
   margin: 0;
+  background: transparent;
   min-width: 320px;
   min-height: 100svh;
   overscroll-behavior-x: none;

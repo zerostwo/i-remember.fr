@@ -14,7 +14,14 @@ export function dateLabel(value) {
     : "Add date";
 }
 
-export function MemoryDateDialog({ value, title, onSave, onClose, local = false }) {
+export function MemoryDateDialog({
+  value,
+  title,
+  onSave,
+  onClose,
+  local = false,
+  usePublicationDate = false,
+}) {
   const [date, setDate] = useState(value);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -39,7 +46,11 @@ export function MemoryDateDialog({ value, title, onSave, onClose, local = false 
       open
       className="editorial-confirm-dialog memory-date-dialog"
       title={title || "Memory date"}
-      description="Only you can see this date. Leave it blank if the original date is unknown."
+      description={
+        usePublicationDate
+          ? "Only you can see this date. Leave it blank to use the day you publish."
+          : "Only you can see this date. Leave it blank if the original date is unknown."
+      }
       onClose={close}
     >
       <form onSubmit={save}>

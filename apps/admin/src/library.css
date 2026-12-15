@@ -365,3 +365,23 @@
     font-size: 12px;
   }
 }
+
+/* Shared by the independently loaded memory list and editor. */
+.memory-select {
+  position: relative;
+  min-width: 0;
+}
+.memory-select select {
+  width: 100%;
+  appearance: none;
+  padding-right: 30px;
+  text-overflow: ellipsis;
+}
+.memory-select svg {
+  position: absolute;
+  right: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--muted-foreground);
+}

@@ -56,7 +56,7 @@ export interface MemoryRepository {
   get(id: string): Promise<MemoryRecord | null>;
   incrementView(id: string): Promise<MemoryRecord>;
   create(input: MemoryInput): Promise<MemoryRecord>;
-  update(id: string, input: MemoryUpdateInput): Promise<MemoryRecord>;
+  update(id: string, input: MemoryUpdateInput, publicationZone?: string): Promise<MemoryRecord>;
   archive(id: string): Promise<MemoryRecord>;
   random(exclude: string[]): Promise<MemoryRecord | null>;
 }

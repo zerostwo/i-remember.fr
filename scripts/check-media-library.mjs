@@ -37,6 +37,15 @@ try {
   assert.equal((await service.detail(admin, independent.id)).usage.length, 0);
   const first = await memories.create({ title: prefix, content: "First", attachments: [file] });
   const second = await memories.create({ title: prefix, content: "Second", attachments: [file] });
+  const cardCrop = { x: 0.25, y: 0.5, zoom: 2, aspect: 2 };
+  const cropped = await memories.update(first.publicId, {
+    attachments: [{ ...first.attachments[0], metadata: { ...file.metadata, cardCrop } }],
+  });
+  assert.equal(cropped.attachments[0].id, first.attachments[0].id);
+  assert.equal(cropped.attachments[0].url, file.url);
+  assert.deepEqual(cropped.attachments[0].metadata.cardCrop, cardCrop);
+  assert.equal((await memories.get(second.publicId)).attachments[0].metadata.cardCrop, undefined);
+  assert.equal((await service.detail(admin, independent.id)).metadata.cardCrop, undefined);
   await pages.create({
     slug: prefix,
     title: prefix,

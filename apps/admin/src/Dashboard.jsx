@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowRight,
-  ArrowUpRight,
   AudioLines,
   CalendarDays,
   ChevronRight,
@@ -42,7 +41,7 @@ function Metrics({ archive, openList }) {
   ];
   return (
     <div className="archive-metrics">
-      {links.map(([Icon, label, value, hint, query], i) => (
+      {links.map(([Icon, label, value, hint, query]) => (
         <button key={label} onClick={() => openList(query)}>
           <span>
             <Icon size={17} />
@@ -54,7 +53,7 @@ function Metrics({ archive, openList }) {
           </strong>
           <small>
             {hint}
-            {i !== 0 && <ArrowRight size={13} />}
+            <ArrowRight size={13} />
           </small>
         </button>
       ))}
@@ -254,7 +253,7 @@ function Years({ archive, openList }) {
         ) : (
           !added && (
             <button onClick={() => openList(missingQuery)}>
-              {number(archive.missing)} missing {archive.missing === 1 ? "date" : "dates"}{" "}
+              Review {number(archive.missing)} missing {archive.missing === 1 ? "date" : "dates"}{" "}
               <ArrowRight />
             </button>
           )
@@ -276,11 +275,15 @@ function Visibility({ archive: { visibility, published }, openList }) {
       <header>
         <h2>Visibility</h2>
         <button aria-label="Open published memories" onClick={() => openList(publishedQuery)}>
-          <ArrowUpRight size={17} />
+          View published <ArrowRight size={14} />
         </button>
       </header>
       <div className="visibility-body">
-        <button className="visibility-ring" onClick={() => openList(publishedQuery)}>
+        <button
+          className="visibility-ring"
+          title="View published memories"
+          onClick={() => openList(publishedQuery)}
+        >
           <svg viewBox="0 0 100 100" aria-hidden="true">
             {rows.map(([label, color]) => {
               const portion = published ? (visibility[label.toUpperCase()] * 100) / published : 0;
@@ -323,6 +326,7 @@ function Visibility({ archive: { visibility, published }, openList }) {
                 {label}
                 <b>{number(count)}</b>
                 <span>{published ? Math.round((count * 100) / published) : 0}%</span>
+                <ChevronRight size={14} />
               </button>
             );
           })}
@@ -344,13 +348,15 @@ function MediaOverview({ media, openMedia }) {
     <section className="archive-media">
       <header>
         <h2>
-          <button onClick={() => openMedia("")}>Media library</button>
+          <button onClick={() => openMedia("")}>
+            Media library <ChevronRight size={17} />
+          </button>
         </h2>
         <span>
           {number(media.total)} {media.total === 1 ? "file" : "files"}
         </span>
         <button onClick={() => openMedia("?unused=true")}>
-          {number(media.unused)} unused <ArrowRight size={14} />
+          View {number(media.unused)} unused <ArrowRight size={14} />
         </button>
       </header>
       <div className="media-samples">

@@ -1,6 +1,27 @@
 import assert from "node:assert/strict";
 import { markdownToHtml, memoryPreview, memoryBody, memoryReaderTitle } from "./markdown.js";
 import { publicCardDocument } from "./public-card-document.js";
+import { constrainCrop, cropFrame } from "./card-crop.js";
+
+for (const aspect of [0.5, 1, 2]) {
+  const frame = cropFrame(constrainCrop({ x: -1, y: 2, zoom: 8, aspect }));
+  assert.equal(frame.left, 0);
+  assert.equal(frame.top + 1, frame.height);
+  assert.equal(Math.min(frame.width, frame.height), 4);
+  assert.equal(frame.width / frame.height, aspect);
+}
+assert.equal(cropFrame({ x: "0", y: 0, zoom: 1, aspect: 1 }), null);
+const cropped = publicCardDocument({
+  attachments: [
+    {
+      type: "image/gif",
+      url: "/uploads/posts/revival-demo/crop-old.gif",
+      metadata: { cardCrop: { x: 0.25, y: 0.5, zoom: 2, aspect: 2 } },
+    },
+  ],
+});
+assert.match(cropped, /revival-demo\/full.jpg/);
+assert.match(cropped, /width:400%;height:200%;left:-50%;top:-50%/);
 const html = markdownToHtml(
   "# Heading\n\n- **Bold**\n- [Link](https://example.test)\n\n> Quote\n\n```js\nconst x = 1;\n```",
 );
