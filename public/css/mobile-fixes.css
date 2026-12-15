@@ -1,3 +1,8 @@
+/* Keep the public shell still at the viewport boundary. Cards and readers scroll independently. */
+html {
+  overscroll-behavior-y: none;
+}
+
 .add-steps-message-message .add-steps-message-input { white-space: pre-wrap; }
 
 /* Desktop inherits the original artwork, typography, geometry and animation. */

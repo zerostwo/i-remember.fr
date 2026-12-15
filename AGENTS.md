@@ -468,3 +468,8 @@ Current backend/product decisions:
 - On 2026-12-14 the owner requested that the inline music visualization
   match the site's galaxy and respond to the actual music. Keep the story
   readable during playback. The new motion study awaits visual review.
+
+- On 2026-12-15 the owner requested a stable public viewport during vertical
+  scrolling on the homepage, in the galaxy and with a memory open. Preserve
+  mouse movement, wheel and double-click zoom, photo browsing and scrolling
+  within long content.

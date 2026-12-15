@@ -114,6 +114,17 @@ assert.doesNotMatch(
 );
 
 const mobileFixes = await read("public/css/mobile-fixes.css");
+// On macOS the compositor can move the whole page while scrollY stays zero.
+assert.match(
+  mobileFixes.split("@media")[0],
+  /^html\s*\{[^}]*overscroll-behavior-y:\s*none\s*;/m,
+  "The public viewport must suppress vertical bounce at every screen size",
+);
+assert.match(
+  mobileFixes,
+  /\.revival-menu-body\s*\{[^}]*overflow:\s*auto\b/,
+  "Long memories must scroll inside the reader",
+);
 assert.match(mobileFixes, /@media\s*\(max-width:\s*760px\)/);
 assert.match(mobileFixes, /header-fade-percent-text[\s\S]*?display:\s*none\s*!important/);
 assert.match(mobileFixes, /header-fade-container[\s\S]*?height:\s*44px\s*!important/);
@@ -121,13 +132,23 @@ assert.match(mobileFixes, /header-fade-container[\s\S]*?transform:\s*scale\(0\.7
 assert.match(mobileFixes, /preloader-text-line-1 \.font-italic[\s\S]*?white-space:\s*nowrap/);
 assert.match(mobileFixes, /text-wrap:\s*balance/);
 assert.match(mobileFixes, /@media\s*\(max-width:\s*760px\)\s*and\s*\(min-height:\s*501px\)/);
-assert.match(mobileFixes, /bottom:\s*calc\(28px\s*\+\s*env\(safe-area-inset-bottom\)\)\s*!important/);
+assert.match(
+  mobileFixes,
+  /bottom:\s*calc\(28px\s*\+\s*env\(safe-area-inset-bottom\)\)\s*!important/,
+);
 assert.match(mobileFixes, /nav-search-wrapper[\s\S]*?transform:\s*translateX\(-50%\)/);
 assert.match(mobileFixes, /nav-add-wrapper[\s\S]*?right:\s*0\s*!important/);
-assert.doesNotMatch(mobileFixes, /html body \.nav\s*\{[^}]*display\s*:/, "mobile CSS must preserve the intro's hidden nav state");
+assert.doesNotMatch(
+  mobileFixes,
+  /html body \.nav\s*\{[^}]*display\s*:/,
+  "mobile CSS must preserve the intro's hidden nav state",
+);
 assert.match(mobileFixes, /mask-image:\s*radial-gradient/);
-assert.match(mobileFixes, /post-2d-center-wrapper/);
-assert.match(mobileFixes, /overflow-y:\s*auto\s*!important/);
+assert.match(
+  mobileFixes,
+  /\.post-2d-center-wrapper\s*\{[^}]*overflow-y:\s*auto\s*!important/,
+  "Tall memory cards must still scroll on small screens",
+);
 assert.match(mobileFixes, /post-2d-close-btn/);
 assert.match(publicRuntime, /visibilitychange/);
 assert.match(publicRuntime, /sound.isMute/);
