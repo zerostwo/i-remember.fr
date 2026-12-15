@@ -464,3 +464,7 @@ Current backend/product decisions:
   chronological path from the homepage into memories and back, navigation
   actions and visible time per page. Show analytics timestamps in Los Angeles
   time, including daylight saving transitions. Keep the raw request log available.
+
+- On 2026-12-14 the owner requested that the inline music visualization
+  match the site's galaxy and respond to the actual music. Keep the story
+  readable during playback. The new motion study awaits visual review.

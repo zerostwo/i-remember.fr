@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Play music inside a memory with a tilted star field that responds to bass
+  accents, midrange and treble. New audio covers use the same star positions.
+
 - Expand a Traffic session to follow pages, memory opens, returns and time
   visible per step. Search by memory title and review events in Los Angeles time.
 

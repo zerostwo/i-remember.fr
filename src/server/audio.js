@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { audioLimits } from "../../packages/config/src/media-limits.js";
-import { createAudioParticles } from "../../packages/content/src/audio-particles.js";
+import { createAudioMotion } from "../../packages/content/src/audio-motion.js";
+import { createAudioParticles, diskTilt, projectParticle } from "../../packages/content/src/audio-particles.js";
 
 const run = promisify(execFile);
 let processing = false;
@@ -14,10 +15,13 @@ const failure = (statusCode, message) => Object.assign(new Error(message), { sta
 // A deterministic monochrome cover keeps audio visible in the existing galaxy and gallery.
 function cover() {
   let points = "";
+  const motion = createAudioMotion();
+  const point = {};
   for (const particle of createAudioParticles()) {
-    points += `<circle cx="${particle.x * 600}" cy="${300 + particle.y * 390}" r="${particle.size * 1.5}" opacity="${particle.opacity}"/>`;
+    projectParticle(particle, motion, point);
+    points += `<circle cx="${(point.x * 600).toFixed(2)}" cy="${(point.y * 600).toFixed(2)}" r="${(point.size * 1.4).toFixed(2)}" opacity="${point.opacity.toFixed(2)}"/>`;
   }
-  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="#000"/><g fill="#e6e2da">${points}</g></svg>`);
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><rect width="600" height="600" fill="#000"/><g transform="translate(300 300) rotate(${diskTilt * 180 / Math.PI})" fill="#fff7ea">${points}</g></svg>`);
 }
 
 export async function uploadAudio(file, storageRoot, onProgress = () => {}) {
@@ -52,7 +56,8 @@ export async function uploadAudio(file, storageRoot, onProgress = () => {}) {
     });
     await conversion;
     onProgress({ phase: "processing", stage: "finishing", percent: null });
-    for (const [name, size] of [["full", 600], ["resized", 600], ["thumb", 220]]) await sharp(cover()).resize(size, size).jpeg({ quality: 90 }).toFile(join(temporary, `${name}.jpg`));
+    const artwork = cover();
+    for (const [name, size] of [["full", 600], ["resized", 600], ["thumb", 220]]) await sharp(artwork).resize(size, size).jpeg({ quality: 90 }).toFile(join(temporary, `${name}.jpg`));
     const metadata = { type: "audio/mpeg", duration };
     await writeFile(join(temporary, "audio.json"), JSON.stringify(metadata), { mode: 0o660 });
     await rm(input);

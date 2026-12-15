@@ -4,9 +4,48 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
+import { createAudioMotion, updateAudioMotion } from "../packages/content/src/audio-motion.js";
+import { createAudioParticles, projectParticle } from "../packages/content/src/audio-particles.js";
 import { uploadAudio } from "../src/server/audio.js";
 import { audioLimits, isAudioFile } from "../packages/config/src/media-limits.js";
 import { createVideoUploads } from "../src/server/video-uploads.js";
+// The same tones should drive the same motion at different output sample rates.
+for (const sampleRate of [44100, 48000, 96000]) {
+  const spectrum = new Float32Array(1024);
+  const motion = createAudioMotion();
+  function play(hz, frames = 1) {
+    spectrum.fill(-Infinity);
+    if (hz) spectrum[Math.round((hz * spectrum.length * 2) / sampleRate)] = -18;
+    for (let i = 0; i < frames; i++) updateAudioMotion(motion, spectrum, sampleRate, 1 / 30);
+  }
+  play(0);
+  assert.deepEqual(motion, createAudioMotion());
+  play(100);
+  assert.ok(motion.beat > 0.7 && motion.swell < motion.beat);
+  assert.equal(motion.mid + motion.treble, 0);
+  play(100, 60);
+  assert.ok(motion.bass > 0.7 && motion.beat < 0.01, "Held bass should not retrigger");
+  play(600, 10);
+  assert.ok(motion.mid > 0.6 && motion.treble === 0);
+  play(6000);
+  assert.ok(motion.treble > 0.6);
+  play(0, 90);
+  assert.ok(motion.treble + motion.bass + motion.mid + motion.swell < 0.001);
+  const flow = motion.flow;
+  play(0, 30);
+  assert.ok(motion.flow - flow < 0.00001, "Silence should let the stars settle");
+}
+
+const stars = createAudioParticles();
+assert.deepEqual(stars, createAudioParticles(), "Player and cover must share a resting scene");
+const point = {};
+const still = createAudioMotion();
+for (const star of stars) {
+  projectParticle(star, still, point);
+  assert.ok(Math.abs(point.x) <= 0.5 && Math.abs(point.y) <= 0.5);
+  assert.ok(point.opacity >= 0 && point.opacity <= 1 && point.size > 0);
+}
+
 const run = promisify(execFile);
 const root = await mkdtemp(join(tmpdir(), "songqi-audio-test-"));
 let uploads;
