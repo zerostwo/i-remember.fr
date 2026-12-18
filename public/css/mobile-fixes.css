@@ -5,10 +5,11 @@ html {
 
 .add-steps-message-message .add-steps-message-input { white-space: pre-wrap; }
 
-/* Desktop inherits the original artwork, typography, geometry and animation. */
-html body .footer .footer-content > .footer-link-lang {
+/* A slow or failed menu request must never expose unconfigured footer controls. */
+html body .footer .footer-content > :not(.footer-managed-item) {
   display: none !important;
 }
+/* Desktop inherits the original artwork, typography, geometry and animation. */
 html body .search-input:focus,
 html body .add-steps-message-input:focus {
   outline: none !important;

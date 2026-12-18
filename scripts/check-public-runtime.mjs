@@ -7,6 +7,23 @@ const source = await readFile(new URL("../public/js/revival-runtime.js", import.
 const englishShell = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const frenchShell = await readFile(new URL("../fr.html", import.meta.url), "utf8");
 
+// The menu may fail or resolve before the HTML parser reaches the footer.
+for (const shell of [englishShell, frenchShell]) {
+  assert.doesNotMatch(shell, /footer-link-(?:credits|terms|donate)|don\.frm\.org/);
+  assert.match(shell, /class="footer-sound-btn /, "Keep the configurable sound control");
+}
+const footerStyles = await readFile(new URL("../public/css/mobile-fixes.css", import.meta.url), "utf8");
+assert.match(
+  footerStyles,
+  /\.footer-content\s*>\s*:not\(\.footer-managed-item\)\s*\{\s*display:\s*none\s*!important/,
+  "Only configured items may appear, even while the menu is unavailable",
+);
+assert.match(
+  source,
+  /document\.addEventListener\("DOMContentLoaded", function \(\) \{[^}]*loadManagedFooter\(\);/,
+  "Wait for the footer markup before loading the menu",
+);
+
 // The legacy rejection handler must not turn denied playback into success.
 const deniedPlay = Promise.reject(Object.assign(new Error("Autoplay denied"), { name: "NotAllowedError" }));
 class FakeMedia { play() { return deniedPlay; } }

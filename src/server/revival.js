@@ -1543,7 +1543,7 @@ function patchLanguageShell(html, language, pathname = "/") {
     .replace(/lang="(?:en-US|fr-FR|zh-CN)"/g, `lang="${htmlLang[normalized]}"`)
     .replace(/var LANG = '[^']+';/, `var LANG = '${normalized}';`)
     .replace(
-      /<div class="footer-link-lang footer-link-item footer-fade-item">[\s\S]*?(?=\s*<div class="footer-link-credits)/,
+      /<div class="footer-link-lang footer-link-item footer-fade-item">[\s\S]*?(?=\s*<div class="footer-sound-btn)/,
       `<div class="footer-link-lang footer-link-item footer-fade-item">\n                <div class="footer-link-lang-text">${labels[normalized]}</div>\n                <div class="footer-link-lang-list">\n${menu}\n                </div>\n            </div>`,
     );
 }
@@ -1594,9 +1594,6 @@ function localizeChineseHtml(html) {
     [/a memory/, "一段回忆"],
     [/Let's share our memories <br\/> and make sure this website does not disappear\./, "分享我们的回忆<br/>让这个网站继续存在。"],
     [/fade from memories/, "记忆褪色"],
-    [/Credits/, "鸣谢"],
-    [/Terms and Conditions/, "条款"],
-    [/Donate/, "捐赠"],
     [/Your Facebook albums/, "你的 Facebook 相册"],
     [/Your Facebook photos/, "你的 Facebook 照片"],
     [/Your Instagram photos/, "你的 Instagram 照片"],

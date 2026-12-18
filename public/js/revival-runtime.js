@@ -1690,11 +1690,8 @@
     var style = document.createElement("style");
     style.id = "revival-managed-menu-styles";
     style.textContent = [
-      ".footer-content[data-managed-menu='true']>.footer-link-donate:not(.footer-managed-item),.footer-content[data-managed-menu='true']>.footer-link-terms:not(.footer-managed-item),.footer-content[data-managed-menu='true']>.footer-link-credits:not(.footer-managed-item){display:none!important}",
       ".footer-content[data-managed-menu='true']>.footer-managed-item{display:block!important;float:right!important;white-space:nowrap}",
-      ".footer-content[data-managed-menu='true']>.footer-sound-btn:not(.footer-managed-item),.footer-content[data-managed-menu='true']>.footer-share:not(.footer-managed-item),.footer-content[data-managed-menu='true']>.footer-logo-wrapper:not(.footer-managed-item),.footer-content[data-managed-menu='true']>.footer-link-lang:not(.footer-managed-item){display:none!important}",
       ".footer-menu-group{position:relative;cursor:pointer}.footer-menu-group-list{display:none;position:absolute;bottom:18px;right:0;min-width:150px;padding:8px 0;text-align:right}.footer-menu-group.is-open .footer-menu-group-list{display:grid;gap:6px}@media(hover:hover){.footer-menu-group:hover .footer-menu-group-list{display:grid;gap:6px}}.footer-menu-group-list .footer-managed-item{display:block!important}",
-      ".footer[data-managed-menu='true']>.footer-link-donate:not(.footer-managed-item),.footer[data-managed-menu='true']>.footer-link-terms:not(.footer-managed-item),.footer[data-managed-menu='true']>.footer-link-credits:not(.footer-managed-item){display:none!important}",
       ".footer[data-managed-menu='true']>.footer-managed-item{display:block!important}",
       ".revival-menu-memory{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.36);pointer-events:auto}",
       ".revival-menu-memory.is-visible{display:flex}",
@@ -1810,13 +1807,6 @@
       footer.querySelectorAll(".footer-sound-btn,.footer-share,.footer-logo-wrapper,.footer-link-lang"),
       function (node) {
         node.classList.remove("footer-managed-item");
-        node.style.display = "none";
-      }
-    );
-
-    Array.prototype.forEach.call(
-      footer.querySelectorAll(".footer-link-donate,.footer-link-terms,.footer-link-credits"),
-      function (node) {
         node.style.display = "none";
       }
     );
@@ -2372,7 +2362,11 @@
     });
 
     var uploadInput = document.querySelector("#local-upload");
-    if (uploadInput) { uploadInput.setAttribute("aria-label", siteLanguage() === "fr" ? "Choisir des photos, vidéos ou fichiers audio" : siteLanguage() === "zh" ? "选择照片、视频或音频" : "Choose photos, videos or audio from this device"); uploadInput.accept = window.songqiMedia.accept; }
+    if (uploadInput) {
+      uploadInput.setAttribute("aria-label", siteLanguage() === "fr" ? "Choisir des photos, vidéos ou fichiers audio" : siteLanguage() === "zh" ? "选择照片、视频或音频" : "Choose photos, videos or audio from this device");
+      // The early accessibility pass can run before the deferred media module.
+      if (window.songqiMedia) uploadInput.accept = window.songqiMedia.accept;
+    }
 
     var intro = document.querySelector(".preloader");
     if (intro) intro.setAttribute("aria-live", "polite");
@@ -2550,12 +2544,13 @@
   enhanceLegacyAccessibility();
   installLegacyKeyboardActivation();
   applyLanguagePreference();
-  loadManagedFooter();
   installPanelResizers();
   installTouchInteraction();
   installMemoryRouteObserver();
   applyEmptyMemoryState();
   document.addEventListener("DOMContentLoaded", function () {
+    // The runtime loads in the head. A fast response must not precede the footer markup.
+    loadManagedFooter();
     ensureManagedMenuStyles();
     installMobileViewportSupport();
     installDesktopCardFit();
@@ -2663,13 +2658,6 @@
         renderMenuMemory({ memory: activeLongMemory });
         var longOverlay = document.querySelector(".revival-menu-memory");
         if (longOverlay) longOverlay.classList.add("is-expanded");
-        return;
-      }
-
-      if (closest(event.target, ".footer-link-credits")) {
-        event.preventDefault();
-        event.stopPropagation();
-        setCreditVisible(true);
         return;
       }
 
